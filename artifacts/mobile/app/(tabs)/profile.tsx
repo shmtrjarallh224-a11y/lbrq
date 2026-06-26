@@ -1,8 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import React, { useState } from "react";
 import {
-  Alert,
   Modal,
   Platform,
   ScrollView,
@@ -15,40 +15,58 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import colors from "@/constants/colors";
-import { GOVERNORATES, GovernorateSelector } from "@/components/GovernorateSelector";
+import { GovernorateSelector } from "@/components/GovernorateSelector";
 import { useApp } from "@/context/AppContext";
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { user, updateUser, shipments } = useApp();
+  const { currentUser, updateCurrentUser, logout, shipments } = useApp();
   const [editing, setEditing] = useState(false);
-  const [draftName, setDraftName] = useState(user.name);
-  const [draftPhone, setDraftPhone] = useState(user.phone);
-  const [draftGov, setDraftGov] = useState(user.governorate);
+  const [draftName, setDraftName] = useState(currentUser?.name ?? "");
+  const [draftPhone, setDraftPhone] = useState(currentUser?.phone ?? "");
+  const [draftEmail, setDraftEmail] = useState(currentUser?.email ?? "");
+  const [draftGov, setDraftGov] = useState(currentUser?.governorate ?? "");
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
 
-  const delivered = shipments.filter((s) => s.status === "delivered").length;
-  const active = shipments.filter(
+  const myShipments = shipments.filter((s) => s.customerId === currentUser?.id);
+  const delivered = myShipments.filter((s) => s.status === "delivered").length;
+  const active = myShipments.filter(
     (s) => s.status !== "delivered" && s.status !== "cancelled"
   ).length;
 
   const handleSave = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    updateUser({
+    updateCurrentUser({
       name: draftName,
       phone: draftPhone,
+      email: draftEmail,
       governorate: draftGov,
     });
     setEditing(false);
   };
 
+  const handleLogout = () => {
+    logout();
+    router.replace("/onboarding");
+  };
+
+  const openEdit = () => {
+    setDraftName(currentUser?.name ?? "");
+    setDraftPhone(currentUser?.phone ?? "");
+    setDraftEmail(currentUser?.email ?? "");
+    setDraftGov(currentUser?.governorate ?? "");
+    setEditing(true);
+  };
+
   const menuItems = [
-    { icon: "help-circle", label: "الدعم والمساعدة", onPress: () => {} },
-    { icon: "info", label: "عن التطبيق", onPress: () => {} },
-    { icon: "star", label: "قيّم التطبيق", onPress: () => {} },
-    { icon: "share-2", label: "شارك التطبيق", onPress: () => {} },
-  ] as const;
+    { icon: "help-circle" as const, label: "الدعم والمساعدة", onPress: () => {} },
+    { icon: "info" as const, label: "عن التطبيق", onPress: () => {} },
+    { icon: "star" as const, label: "قيّم التطبيق", onPress: () => {} },
+    { icon: "share-2" as const, label: "شارك التطبيق", onPress: () => {} },
+  ];
+
+  if (!currentUser) return null;
 
   return (
     <ScrollView
@@ -61,39 +79,31 @@ export default function ProfileScreen() {
     >
       <Text style={styles.pageTitle}>حسابي</Text>
 
-      {/* Avatar + Info */}
       <View style={styles.profileCard}>
-        <TouchableOpacity
-          style={styles.editBtn}
-          onPress={() => {
-            setDraftName(user.name);
-            setDraftPhone(user.phone);
-            setDraftGov(user.governorate);
-            setEditing(true);
-          }}
-        >
+        <TouchableOpacity style={styles.editBtn} onPress={openEdit}>
           <Feather name="edit-2" size={16} color={colors.light.navy} />
         </TouchableOpacity>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {user.name.charAt(0)}
-          </Text>
+          <Text style={styles.avatarText}>{currentUser.name.charAt(0)}</Text>
         </View>
-        <Text style={styles.name}>{user.name}</Text>
+        <Text style={styles.name}>{currentUser.name}</Text>
         <View style={styles.infoRow}>
-          <Feather name="map-pin" size={14} color={colors.light.mutedForeground} />
-          <Text style={styles.infoText}>{user.governorate}</Text>
+          <Feather name="map-pin" size={14} color="rgba(255,255,255,0.6)" />
+          <Text style={styles.infoText}>{currentUser.governorate}</Text>
         </View>
         <View style={styles.infoRow}>
-          <Feather name="phone" size={14} color={colors.light.mutedForeground} />
-          <Text style={styles.infoText}>{user.phone}</Text>
+          <Feather name="phone" size={14} color="rgba(255,255,255,0.6)" />
+          <Text style={styles.infoText}>{currentUser.phone}</Text>
+        </View>
+        <View style={styles.infoRow}>
+          <Feather name="mail" size={14} color="rgba(255,255,255,0.6)" />
+          <Text style={styles.infoText}>{currentUser.email}</Text>
         </View>
       </View>
 
-      {/* Stats */}
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
-          <Text style={styles.statNum}>{shipments.length}</Text>
+          <Text style={styles.statNum}>{myShipments.length}</Text>
           <Text style={styles.statLabel}>إجمالي الطلبات</Text>
         </View>
         <View style={styles.statCard}>
@@ -106,7 +116,6 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* Verified Badge */}
       <View style={styles.verifiedCard}>
         <View style={styles.verifiedText}>
           <Text style={styles.verifiedTitle}>عميل موثق ✓</Text>
@@ -119,15 +128,11 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      {/* Menu */}
       <View style={styles.menu}>
         {menuItems.map((item, idx) => (
           <TouchableOpacity
             key={idx}
-            style={[
-              styles.menuItem,
-              idx < menuItems.length - 1 && styles.menuItemBorder,
-            ]}
+            style={[styles.menuItem, idx < menuItems.length - 1 && styles.menuItemBorder]}
             onPress={item.onPress}
             activeOpacity={0.7}
           >
@@ -140,7 +145,11 @@ export default function ProfileScreen() {
         ))}
       </View>
 
-      {/* Footer */}
+      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} activeOpacity={0.7}>
+        <Feather name="log-out" size={18} color="#991B1B" />
+        <Text style={styles.logoutText}>تسجيل الخروج</Text>
+      </TouchableOpacity>
+
       <Text style={styles.footer}>واصِل © 2024 • صنعاء - شارع حدة</Text>
 
       {/* Edit Modal */}
@@ -161,7 +170,7 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, gap: 16 }}>
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>الاسم الكامل</Text>
               <TextInput
@@ -184,11 +193,20 @@ export default function ProfileScreen() {
               />
             </View>
             <View style={styles.field}>
-              <Text style={styles.fieldLabel}>المحافظة</Text>
-              <GovernorateSelector
-                value={draftGov}
-                onChange={setDraftGov}
+              <Text style={styles.fieldLabel}>البريد الإلكتروني</Text>
+              <TextInput
+                style={styles.fieldInput}
+                value={draftEmail}
+                onChangeText={setDraftEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                textAlign="right"
+                placeholderTextColor={colors.light.mutedForeground}
               />
+            </View>
+            <View style={styles.field}>
+              <Text style={styles.fieldLabel}>المحافظة</Text>
+              <GovernorateSelector value={draftGov} onChange={setDraftGov} />
             </View>
           </ScrollView>
         </View>
@@ -199,21 +217,19 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.light.background },
-  content: { paddingHorizontal: 20, gap: 0 },
+  content: { paddingHorizontal: 20, gap: 14 },
   pageTitle: {
     fontFamily: "Cairo_700Bold",
     fontSize: 26,
     color: colors.light.foreground,
     textAlign: "right",
-    marginBottom: 20,
   },
   profileCard: {
     backgroundColor: colors.light.navy,
     borderRadius: 20,
     padding: 24,
     alignItems: "center",
-    gap: 10,
-    marginBottom: 16,
+    gap: 8,
     position: "relative",
   },
   editBtn: {
@@ -236,32 +252,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 4,
   },
-  avatarText: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 32,
-    color: colors.light.navy,
-  },
-  name: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 20,
-    color: "#fff",
-    textAlign: "center",
-  },
-  infoRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 6,
-  },
-  infoText: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 14,
-    color: "rgba(255,255,255,0.75)",
-  },
-  statsRow: {
-    flexDirection: "row-reverse",
-    gap: 10,
-    marginBottom: 16,
-  },
+  avatarText: { fontFamily: "Cairo_700Bold", fontSize: 32, color: colors.light.navy },
+  name: { fontFamily: "Cairo_700Bold", fontSize: 20, color: "#fff", textAlign: "center" },
+  infoRow: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
+  infoText: { fontFamily: "Cairo_400Regular", fontSize: 14, color: "rgba(255,255,255,0.75)" },
+  statsRow: { flexDirection: "row-reverse", gap: 10 },
   statCard: {
     flex: 1,
     backgroundColor: colors.light.card,
@@ -272,11 +267,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.light.border,
   },
-  statNum: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 24,
-    color: colors.light.navy,
-  },
+  statNum: { fontFamily: "Cairo_700Bold", fontSize: 24, color: colors.light.navy },
   statLabel: {
     fontFamily: "Cairo_400Regular",
     fontSize: 12,
@@ -292,7 +283,6 @@ const styles = StyleSheet.create({
     gap: 12,
     borderWidth: 1,
     borderColor: colors.light.gold,
-    marginBottom: 16,
   },
   verifiedText: { flex: 1, gap: 4 },
   verifiedTitle: {
@@ -322,7 +312,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 1,
     borderColor: colors.light.border,
-    marginBottom: 24,
   },
   menuItem: {
     flexDirection: "row-reverse",
@@ -331,10 +320,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     gap: 12,
   },
-  menuItemBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.light.border,
-  },
+  menuItemBorder: { borderBottomWidth: 1, borderBottomColor: colors.light.border },
   menuIcon: {
     width: 36,
     height: 36,
@@ -350,16 +336,23 @@ const styles = StyleSheet.create({
     color: colors.light.foreground,
     textAlign: "right",
   },
+  logoutBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    backgroundColor: "#FEE2E2",
+    borderRadius: 14,
+    paddingVertical: 16,
+  },
+  logoutText: { fontFamily: "Cairo_600SemiBold", fontSize: 16, color: "#991B1B" },
   footer: {
     fontFamily: "Cairo_400Regular",
     fontSize: 13,
     color: colors.light.mutedForeground,
     textAlign: "center",
   },
-  modal: {
-    flex: 1,
-    backgroundColor: colors.light.background,
-  },
+  modal: { flex: 1, backgroundColor: colors.light.background },
   modalHeader: {
     flexDirection: "row-reverse",
     alignItems: "center",
@@ -375,11 +368,7 @@ const styles = StyleSheet.create({
     color: colors.light.foreground,
     textAlign: "center",
   },
-  saveBtn: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 16,
-    color: colors.light.gold,
-  },
+  saveBtn: { fontFamily: "Cairo_700Bold", fontSize: 16, color: colors.light.gold },
   field: { gap: 8 },
   fieldLabel: {
     fontFamily: "Cairo_600SemiBold",
