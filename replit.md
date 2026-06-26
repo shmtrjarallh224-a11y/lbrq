@@ -1,6 +1,6 @@
-# [Project name]
+# واصِل - منصة النقل والشحن الذكية
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+تطبيق موبايل يربط محافظات الجمهورية اليمنية بشبكة نقل ذكية وآمنة.
 
 ## Run & Operate
 
@@ -14,6 +14,7 @@ _Replace the heading above with the project's name, and this line with one sente
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
+- Mobile: Expo (React Native) + Expo Router
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
 - Validation: Zod (`zod/v4`), `drizzle-zod`
@@ -22,15 +23,29 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/mobile/` — Expo mobile app (واصِل)
+- `artifacts/mobile/app/(tabs)/` — 4 main tabs: home, track, orders, profile
+- `artifacts/mobile/app/` — stack screens: book-transport, send-parcel, order-detail, driver-bids
+- `artifacts/mobile/components/` — shared UI components
+- `artifacts/mobile/context/AppContext.tsx` — global state (shipments, user) with AsyncStorage
+- `artifacts/mobile/constants/colors.ts` — Navy #1A2744 + Gold #E8A020 brand palette
+- `artifacts/api-server/` — Express backend
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- Frontend-only first build: all state in AsyncStorage via AppContext, no backend calls
+- Arabic RTL via `I18nManager.forceRTL(true)` in root layout
+- Cairo Google Font for Arabic typography
+- Navy #1A2744 + Gold #E8A020 brand palette (Yemeni heritage + modern tech)
+- Two-sided marketplace model: transport (auction/bidding) + parcel (fixed pricing)
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **نقلة كاملة**: Multi-step booking flow (from/to governorate → vehicle type → cargo details) → driver bidding system
+- **أرسل طرداً**: Send parcels between any Yemen governorate with price calculation and security seal
+- **تتبع الشحنة**: Real-time tracking by code with step-by-step timeline
+- **طلباتي**: Full order history with filter by type
+- **حسابي**: User profile with stats
 
 ## User preferences
 
@@ -38,7 +53,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Cairo font must be loaded before rendering Arabic text — font gating in `_layout.tsx`
+- RTL: `I18nManager.forceRTL(true)` requires full Metro restart to take effect
+- Yemen governorates list in `components/GovernorateSelector.tsx`
 
 ## Pointers
 

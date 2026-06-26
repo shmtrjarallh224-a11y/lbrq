@@ -1,0 +1,14 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "lm3T1QM1Ce6nwTF7LPUll"
+uri = "file://artifacts/mobile/assets/images/icon.png"
+type = "image"
+title = "wasil app icon"
+
+[[generated]]
+id = "52WH_OPhRaCQtKTV_-fi1"
+uri = "file://artifacts/mobile/assets/images/splash.png"
+type = "image"
+title = "wasil splash screen"

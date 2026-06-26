@@ -1,0 +1,67 @@
+import React from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { ShipmentStatus } from "@/context/AppContext";
+import { useColors } from "@/hooks/useColors";
+
+interface StatusBadgeProps {
+  status: ShipmentStatus;
+  small?: boolean;
+}
+
+const STATUS_CONFIG: Record<
+  ShipmentStatus,
+  { label: string; bg: string; text: string }
+> = {
+  pending: { label: "انتظار", bg: "#FEF3C7", text: "#92400E" },
+  bidding: { label: "عروض السائقين", bg: "#EDE9FE", text: "#5B21B6" },
+  confirmed: { label: "تم التأكيد", bg: "#D1FAE5", text: "#065F46" },
+  in_transit: { label: "في الطريق", bg: "#DBEAFE", text: "#1E40AF" },
+  arriving: { label: "قيد الوصول", bg: "#FEF9C3", text: "#713F12" },
+  delivered: { label: "تم التسليم", bg: "#D1FAE5", text: "#065F46" },
+  cancelled: { label: "ملغى", bg: "#FEE2E2", text: "#991B1B" },
+};
+
+export function StatusBadge({ status, small }: StatusBadgeProps) {
+  const config = STATUS_CONFIG[status];
+  return (
+    <View
+      style={[
+        styles.badge,
+        { backgroundColor: config.bg },
+        small && styles.small,
+      ]}
+    >
+      <Text
+        style={[
+          styles.label,
+          { color: config.text },
+          small && styles.smallText,
+        ]}
+      >
+        {config.label}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+    alignSelf: "flex-start",
+  },
+  label: {
+    fontSize: 13,
+    fontFamily: "Cairo_600SemiBold",
+    textAlign: "right",
+  },
+  small: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  smallText: {
+    fontSize: 11,
+  },
+});
