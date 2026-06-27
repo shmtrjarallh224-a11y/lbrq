@@ -25,10 +25,6 @@ export default function HomeScreen() {
 
   const user = currentUser;
 
-  const active = shipments.filter(
-    (s) => s.status !== "delivered" && s.status !== "cancelled"
-  );
-
   const myShipments = shipments.filter((s) => s.customerId === currentUser?.id);
   const myActive = myShipments.filter(
     (s) => s.status !== "delivered" && s.status !== "cancelled"
@@ -47,11 +43,11 @@ export default function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: topPadding + 16, paddingBottom: insets.bottom + 100 },
+          { paddingTop: topPadding + 12, paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
+        {/* ── Header ───────────────────────────────────────────── */}
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.notifBtn}
@@ -69,80 +65,102 @@ export default function HomeScreen() {
               </View>
             )}
           </TouchableOpacity>
-          <View style={styles.greeting}>
+
+          <View style={styles.headerCenter}>
             <Text style={styles.greetingName}>
-              {user?.name?.split(" ")[0] ?? "مرحباً"} 👋
+              مرحباً، {user?.name?.split(" ")[0] ?? "بك"} 👋
             </Text>
-            <Text style={styles.greetingText}>مرحباً بك في البرق</Text>
+            <Text style={styles.greetingText}>ماذا تريد اليوم؟</Text>
           </View>
+
           <View style={styles.logoBox}>
-            <Text style={styles.logo}>البرق</Text>
+            <Text style={styles.logo}>⚡</Text>
           </View>
         </View>
 
-        {/* Banner */}
-        <View style={styles.banner}>
-          <View style={styles.bannerText}>
-            <Text style={styles.bannerTitle}>شحن آمن وموثوق</Text>
-            <Text style={styles.bannerSub}>
-              من أي محافظة إلى أي محافظة بضمانة 100%
+        {/* ── Hero Banner ───────────────────────────────────────── */}
+        <View style={styles.heroBanner}>
+          <View style={styles.heroLeft}>
+            <Text style={styles.heroTitle}>شحن آمن عبر اليمن</Text>
+            <Text style={styles.heroSub}>
+              ربط المحافظات بشبكة نقل موثوقة وسريعة
             </Text>
+            <View style={styles.heroBadges}>
+              <View style={styles.heroBadge}>
+                <Feather name="shield" size={11} color={colors.light.gold} />
+                <Text style={styles.heroBadgeText}>ضمان 100%</Text>
+              </View>
+              <View style={styles.heroBadge}>
+                <Feather name="clock" size={11} color={colors.light.gold} />
+                <Text style={styles.heroBadgeText}>تتبع فوري</Text>
+              </View>
+            </View>
           </View>
-          <View style={styles.bannerIcon}>
-            <Feather name="shield" size={38} color={colors.light.gold} />
+          <View style={styles.heroIcon}>
+            <Feather name="zap" size={42} color={colors.light.gold} />
           </View>
         </View>
 
-        {/* Quick Actions */}
-        <Text style={styles.sectionTitle}>ماذا تريد؟</Text>
-        <View style={styles.actions}>
+        {/* ── Quick Actions ─────────────────────────────────────── */}
+        <Text style={styles.sectionLabel}>الخدمات</Text>
+        <View style={styles.actionsRow}>
           <TouchableOpacity
             style={[styles.actionCard, styles.actionTransport]}
             onPress={() => handleBook("transport")}
-            activeOpacity={0.8}
+            activeOpacity={0.82}
           >
-            <View style={styles.actionIconBox}>
-              <Feather name="truck" size={28} color={colors.light.gold} />
+            <View style={styles.actionTop}>
+              <View style={styles.actionIconWrap}>
+                <Feather name="truck" size={26} color={colors.light.gold} />
+              </View>
+              <View style={[styles.actionArrowWrap, { backgroundColor: "rgba(232,160,32,0.15)" }]}>
+                <Feather name="arrow-left" size={13} color={colors.light.gold} />
+              </View>
             </View>
             <Text style={styles.actionTitle}>نقلة كاملة</Text>
-            <Text style={styles.actionSub}>قاطرة • شاحنة • ديانة</Text>
-            <View style={styles.actionArrow}>
-              <Feather name="arrow-left" size={14} color="rgba(255,255,255,0.7)" />
-            </View>
+            <Text style={styles.actionSub}>قاطرة · شاحنة · ديانة</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={[styles.actionCard, styles.actionParcel]}
             onPress={() => handleBook("parcel")}
-            activeOpacity={0.8}
+            activeOpacity={0.82}
           >
-            <View style={[styles.actionIconBox, { backgroundColor: "rgba(26,39,68,0.1)" }]}>
-              <Feather name="package" size={28} color={colors.light.navy} />
+            <View style={styles.actionTop}>
+              <View style={[styles.actionIconWrap, { backgroundColor: "rgba(26,39,68,0.08)" }]}>
+                <Feather name="package" size={26} color={colors.light.navy} />
+              </View>
+              <View style={[styles.actionArrowWrap, { backgroundColor: "rgba(26,39,68,0.08)" }]}>
+                <Feather name="arrow-left" size={13} color={colors.light.navy} />
+              </View>
             </View>
             <Text style={[styles.actionTitle, { color: colors.light.navy }]}>أرسل طرداً</Text>
             <Text style={[styles.actionSub, { color: colors.light.mutedForeground }]}>
-              كراتين • وثائق • رسائل
+              كراتين · وثائق · رسائل
             </Text>
-            <View style={[styles.actionArrow, { backgroundColor: "rgba(26,39,68,0.1)" }]}>
-              <Feather name="arrow-left" size={14} color={colors.light.navy} />
-            </View>
           </TouchableOpacity>
         </View>
 
-        {/* Stats */}
+        {/* ── Stats Row ─────────────────────────────────────────── */}
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Feather name="package" size={18} color={colors.light.gold} />
+            <View style={[styles.statIcon, { backgroundColor: "rgba(232,160,32,0.12)" }]}>
+              <Feather name="package" size={16} color={colors.light.gold} />
+            </View>
             <Text style={styles.statNum}>{myShipments.length}</Text>
             <Text style={styles.statLabel}>طلباتي</Text>
           </View>
-          <View style={[styles.statCard, { flex: 1.2 }]}>
-            <Feather name="shield" size={18} color={colors.light.success} />
+          <View style={[styles.statCard, styles.statCardMiddle]}>
+            <View style={[styles.statIcon, { backgroundColor: "rgba(16,185,129,0.12)" }]}>
+              <Feather name="shield" size={16} color={colors.light.success} />
+            </View>
             <Text style={styles.statNum}>100%</Text>
             <Text style={styles.statLabel}>نسبة الأمان</Text>
           </View>
           <View style={styles.statCard}>
-            <Feather name="check-circle" size={18} color={colors.light.success} />
+            <View style={[styles.statIcon, { backgroundColor: "rgba(16,185,129,0.12)" }]}>
+              <Feather name="check-circle" size={16} color={colors.light.success} />
+            </View>
             <Text style={styles.statNum}>
               {myShipments.filter((s) => s.status === "delivered").length}
             </Text>
@@ -150,10 +168,13 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Active Shipments */}
+        {/* ── Active Shipments ──────────────────────────────────── */}
         {myActive.length > 0 && (
-          <>
-            <Text style={styles.sectionTitle}>شحناتي النشطة</Text>
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionDot} />
+              <Text style={styles.sectionLabel}>شحناتي النشطة</Text>
+            </View>
             <View style={styles.shipmentsList}>
               {myActive.map((s) => (
                 <OrderCard
@@ -165,21 +186,23 @@ export default function HomeScreen() {
                 />
               ))}
             </View>
-          </>
+          </View>
         )}
 
         {myActive.length === 0 && (
           <View style={styles.empty}>
-            <Feather name="inbox" size={40} color={colors.light.border} />
-            <Text style={styles.emptyText}>لا توجد شحنات نشطة حالياً</Text>
+            <View style={styles.emptyIcon}>
+              <Feather name="inbox" size={32} color={colors.light.mutedForeground} />
+            </View>
+            <Text style={styles.emptyText}>لا توجد شحنات نشطة</Text>
             <Text style={styles.emptySubText}>
-              اضغط على أحد الخيارات أعلاه لبدء شحنة جديدة
+              اختر خدمة من الأعلى لبدء شحنة جديدة
             </Text>
           </View>
         )}
       </ScrollView>
 
-      {/* Notifications Modal */}
+      {/* ── Notifications Modal ───────────────────────────────── */}
       <Modal visible={notifOpen} animationType="slide" presentationStyle="pageSheet">
         <View
           style={[
@@ -195,7 +218,9 @@ export default function HomeScreen() {
             <View style={{ width: 22 }} />
           </View>
 
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 12 }}>
+          <ScrollView
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, gap: 10 }}
+          >
             {notifications.length === 0 && (
               <View style={styles.notifEmpty}>
                 <Feather name="bell-off" size={40} color={colors.light.border} />
@@ -227,33 +252,40 @@ export default function HomeScreen() {
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.light.background },
-  content: { paddingHorizontal: 20, gap: 0 },
+  content: {
+    paddingHorizontal: 20,
+    gap: 20,
+  },
+
+  // Header
   header: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    marginBottom: 20,
     gap: 12,
   },
-  logoBox: { flex: 1 },
-  logo: {
+  logoBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.light.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logo: { fontSize: 22 },
+  headerCenter: { flex: 1, alignItems: "flex-end", gap: 1 },
+  greetingName: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 26,
-    color: colors.light.navy,
+    fontSize: 17,
+    color: colors.light.foreground,
     textAlign: "right",
   },
-  greeting: { flex: 2, gap: 2 },
   greetingText: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 13,
+    fontSize: 12,
     color: colors.light.mutedForeground,
-    textAlign: "right",
-  },
-  greetingName: {
-    fontFamily: "Cairo_600SemiBold",
-    fontSize: 16,
-    color: colors.light.foreground,
     textAlign: "right",
   },
   notifBtn: {
@@ -269,130 +301,205 @@ const styles = StyleSheet.create({
   },
   notifBadge: {
     position: "absolute",
-    top: -4,
-    left: -4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    top: -3,
+    left: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: "#E03C31",
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 3,
     borderWidth: 2,
     borderColor: colors.light.background,
   },
-  notifBadgeText: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 10,
-    color: "#fff",
-  },
-  banner: {
+  notifBadgeText: { fontFamily: "Cairo_700Bold", fontSize: 9, color: "#fff" },
+
+  // Hero Banner
+  heroBanner: {
     backgroundColor: colors.light.navy,
-    borderRadius: 18,
-    padding: 20,
+    borderRadius: 20,
+    padding: 22,
     flexDirection: "row-reverse",
     alignItems: "center",
-    marginBottom: 24,
-    gap: 12,
+    gap: 16,
   },
-  bannerText: { flex: 1, gap: 6 },
-  bannerTitle: {
+  heroLeft: { flex: 1, gap: 8 },
+  heroTitle: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 20,
+    fontSize: 19,
     color: "#fff",
     textAlign: "right",
+    lineHeight: 28,
   },
-  bannerSub: {
+  heroSub: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.75)",
+    fontSize: 12,
+    color: "rgba(255,255,255,0.7)",
     textAlign: "right",
+    lineHeight: 20,
   },
-  bannerIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: "rgba(232,160,32,0.15)",
+  heroBadges: { flexDirection: "row-reverse", gap: 8, marginTop: 4 },
+  heroBadge: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(232,160,32,0.18)",
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  heroBadgeText: {
+    fontFamily: "Cairo_600SemiBold",
+    fontSize: 11,
+    color: colors.light.gold,
+  },
+  heroIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: "rgba(232,160,32,0.12)",
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "rgba(232,160,32,0.25)",
   },
-  sectionTitle: {
+
+  // Section labels
+  sectionLabel: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 18,
+    fontSize: 16,
     color: colors.light.foreground,
     textAlign: "right",
-    marginBottom: 12,
+    marginBottom: -8,
   },
-  actions: { flexDirection: "row-reverse", gap: 12, marginBottom: 16 },
+
+  // Action Cards
+  actionsRow: { flexDirection: "row-reverse", gap: 12 },
   actionCard: {
     flex: 1,
     borderRadius: 18,
-    padding: 18,
-    gap: 8,
-    position: "relative",
-    overflow: "hidden",
+    padding: 16,
+    gap: 10,
   },
-  actionTransport: { backgroundColor: colors.light.navy },
+  actionTransport: {
+    backgroundColor: colors.light.navy,
+  },
   actionParcel: {
     backgroundColor: colors.light.goldLight,
     borderWidth: 1.5,
     borderColor: colors.light.gold,
   },
-  actionIconBox: {
-    width: 52,
-    height: 52,
+  actionTop: {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  actionIconWrap: {
+    width: 50,
+    height: 50,
     borderRadius: 14,
-    backgroundColor: "rgba(232,160,32,0.15)",
+    backgroundColor: "rgba(232,160,32,0.12)",
     alignItems: "center",
     justifyContent: "center",
-    alignSelf: "flex-end",
+  },
+  actionArrowWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
   actionTitle: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 17,
+    fontSize: 16,
     color: "#fff",
     textAlign: "right",
   },
   actionSub: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    fontSize: 11,
+    color: "rgba(255,255,255,0.65)",
     textAlign: "right",
   },
-  actionArrow: {
-    position: "absolute",
-    bottom: 16,
-    left: 16,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
+
+  // Stats
+  statsRow: {
+    flexDirection: "row-reverse",
+    gap: 10,
   },
-  statsRow: { flexDirection: "row-reverse", gap: 10, marginBottom: 24 },
   statCard: {
     flex: 1,
     backgroundColor: colors.light.card,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 16,
+    paddingVertical: 16,
+    paddingHorizontal: 10,
     alignItems: "center",
-    gap: 4,
+    gap: 6,
     borderWidth: 1,
     borderColor: colors.light.border,
   },
-  statNum: { fontFamily: "Cairo_700Bold", fontSize: 20, color: colors.light.navy },
+  statCardMiddle: {
+    flex: 1.15,
+  },
+  statIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statNum: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 18,
+    color: colors.light.foreground,
+    textAlign: "center",
+  },
   statLabel: {
     fontFamily: "Cairo_400Regular",
     fontSize: 11,
     color: colors.light.mutedForeground,
     textAlign: "center",
   },
-  shipmentsList: { gap: 12, marginBottom: 12 },
-  empty: { alignItems: "center", paddingVertical: 40, gap: 10 },
+
+  // Section
+  section: { gap: 12 },
+  sectionHeader: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+  },
+  sectionDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.light.gold,
+  },
+  shipmentsList: { gap: 10 },
+
+  // Empty state
+  empty: {
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 32,
+    paddingHorizontal: 24,
+    backgroundColor: colors.light.card,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.light.border,
+  },
+  emptyIcon: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: colors.light.muted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   emptyText: {
-    fontFamily: "Cairo_600SemiBold",
+    fontFamily: "Cairo_700Bold",
     fontSize: 16,
-    color: colors.light.mutedForeground,
+    color: colors.light.foreground,
     textAlign: "center",
   },
   emptySubText: {
@@ -402,41 +509,50 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: 22,
   },
-  notifModal: { flex: 1, backgroundColor: colors.light.background },
+
+  // Notifications Modal
+  notifModal: {
+    flex: 1,
+    backgroundColor: colors.light.background,
+  },
   notifHeader: {
     flexDirection: "row-reverse",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: colors.light.border,
   },
   notifTitle: {
-    flex: 1,
     fontFamily: "Cairo_700Bold",
     fontSize: 18,
     color: colors.light.foreground,
     textAlign: "center",
   },
-  notifEmpty: { alignItems: "center", paddingVertical: 60, gap: 12 },
+  notifEmpty: {
+    alignItems: "center",
+    gap: 12,
+    paddingTop: 60,
+  },
   notifEmptyText: {
-    fontFamily: "Cairo_600SemiBold",
-    fontSize: 16,
+    fontFamily: "Cairo_400Regular",
+    fontSize: 14,
     color: colors.light.mutedForeground,
   },
   notifItem: {
     flexDirection: "row-reverse",
     alignItems: "flex-start",
-    gap: 10,
+    gap: 12,
+    padding: 14,
     backgroundColor: colors.light.card,
     borderRadius: 14,
-    padding: 14,
     borderWidth: 1,
     borderColor: colors.light.border,
   },
   notifItemUnread: {
-    backgroundColor: colors.light.goldLight,
     borderColor: colors.light.gold,
+    backgroundColor: colors.light.goldLight,
   },
   notifDot: {
     width: 8,
@@ -444,17 +560,18 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: colors.light.gold,
     marginTop: 6,
+    flexShrink: 0,
   },
-  notifContent: { flex: 1, gap: 4 },
+  notifContent: { flex: 1, gap: 3 },
   notifItemTitle: {
-    fontFamily: "Cairo_700Bold",
+    fontFamily: "Cairo_600SemiBold",
     fontSize: 14,
     color: colors.light.foreground,
     textAlign: "right",
   },
   notifItemBody: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 13,
+    fontSize: 12,
     color: colors.light.mutedForeground,
     textAlign: "right",
     lineHeight: 20,

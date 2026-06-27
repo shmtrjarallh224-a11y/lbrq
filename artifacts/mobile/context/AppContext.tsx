@@ -454,7 +454,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem("albarq_chats"),
           AsyncStorage.getItem("albarq_notifications"),
         ]);
-      if (userStr) setCurrentUser(JSON.parse(userStr));
+      // لا نستعيد جلسة المستخدم تلقائياً — يجب تسجيل الدخول في كل مرة
       if (usersStr) setAllUsers(JSON.parse(usersStr));
       if (shipmentsStr) setShipments(JSON.parse(shipmentsStr));
       if (chatsStr) setChatMessages(JSON.parse(chatsStr));
