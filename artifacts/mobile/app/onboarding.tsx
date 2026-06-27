@@ -33,29 +33,50 @@ export default function OnboardingScreen() {
         },
       ]}
     >
-      {/* Brand */}
+      {/* ── Brand ── */}
       <View style={styles.brand}>
-        <View style={styles.logoBox}>
-          <Feather name="truck" size={36} color={colors.light.gold} />
+        <View style={styles.logoRing}>
+          <View style={styles.logoInner}>
+            <Feather name="zap" size={38} color={colors.light.gold} />
+          </View>
         </View>
         <Text style={styles.appName}>البرق</Text>
         <Text style={styles.tagline}>شحن آمن وموثوق عبر كل اليمن</Text>
+
+        {/* trust row */}
+        <View style={styles.trustRow}>
+          {[
+            { icon: "shield" as const, label: "ضمان 100%" },
+            { icon: "clock"  as const, label: "تتبع فوري"  },
+            { icon: "star"   as const, label: "وكلاء موثّقون" },
+          ].map((t) => (
+            <View key={t.label} style={styles.trustChip}>
+              <Feather name={t.icon} size={11} color={colors.light.gold} />
+              <Text style={styles.trustText}>{t.label}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
-      {/* Role Selection */}
+      {/* ── Role Selection ── */}
       <View style={styles.roleSection}>
         <Text style={styles.roleTitle}>كيف تريد استخدام التطبيق؟</Text>
 
+        {/* Customer */}
         <TouchableOpacity
           style={[styles.roleCard, selected === "customer" && styles.roleCardSelected]}
           onPress={() => {
             setSelected("customer");
             Haptics.selectionAsync();
           }}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
         >
-          <View style={[styles.roleIcon, selected === "customer" && styles.roleIconSelected]}>
-            <Feather name="user" size={28} color={selected === "customer" ? "#fff" : colors.light.navy} />
+          <View style={[styles.roleIconBox, selected === "customer" && styles.roleIconBoxSelected]}>
+            <Feather
+              name="user"
+              size={26}
+              color={selected === "customer" ? "#fff" : colors.light.navy}
+            />
           </View>
           <View style={styles.roleInfo}>
             <Text style={[styles.roleLabel, selected === "customer" && styles.roleLabelSelected]}>
@@ -63,21 +84,26 @@ export default function OnboardingScreen() {
             </Text>
             <Text style={styles.roleSub}>أريد نقل بضاعة أو إرسال طرود</Text>
           </View>
-          <View style={[styles.radioOuter, selected === "customer" && styles.radioOuterSelected]}>
+          <View style={[styles.radioOuter, selected === "customer" && styles.radioSelected]}>
             {selected === "customer" && <View style={styles.radioInner} />}
           </View>
         </TouchableOpacity>
 
+        {/* Driver / Agent */}
         <TouchableOpacity
           style={[styles.roleCard, selected === "driver" && styles.roleCardSelected]}
           onPress={() => {
             setSelected("driver");
             Haptics.selectionAsync();
           }}
-          activeOpacity={0.7}
+          activeOpacity={0.75}
         >
-          <View style={[styles.roleIcon, selected === "driver" && styles.roleIconSelected]}>
-            <Feather name="truck" size={28} color={selected === "driver" ? "#fff" : colors.light.navy} />
+          <View style={[styles.roleIconBox, selected === "driver" && styles.roleIconBoxSelected]}>
+            <Feather
+              name="truck"
+              size={26}
+              color={selected === "driver" ? "#fff" : colors.light.navy}
+            />
           </View>
           <View style={styles.roleInfo}>
             <Text style={[styles.roleLabel, selected === "driver" && styles.roleLabelSelected]}>
@@ -85,22 +111,24 @@ export default function OnboardingScreen() {
             </Text>
             <Text style={styles.roleSub}>أمتلك ديانة أو شاحنة أو قاطرة</Text>
           </View>
-          <View style={[styles.radioOuter, selected === "driver" && styles.radioOuterSelected]}>
+          <View style={[styles.radioOuter, selected === "driver" && styles.radioSelected]}>
             {selected === "driver" && <View style={styles.radioInner} />}
           </View>
         </TouchableOpacity>
       </View>
 
-      {/* Actions */}
+      {/* ── Actions ── */}
       <View style={styles.actions}>
         <TouchableOpacity
           style={[styles.continueBtn, !selected && styles.continueBtnDisabled]}
           onPress={handleContinue}
           disabled={!selected}
-          activeOpacity={0.8}
+          activeOpacity={0.85}
         >
           <Text style={styles.continueBtnText}>إنشاء حساب جديد</Text>
-          <Feather name="arrow-left" size={18} color="#fff" />
+          <View style={styles.arrowBox}>
+            <Feather name="arrow-left" size={16} color={colors.light.navy} />
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -108,7 +136,8 @@ export default function OnboardingScreen() {
           onPress={() => router.push("/login")}
           activeOpacity={0.7}
         >
-          <Text style={styles.loginBtnText}>لديّ حساب — تسجيل الدخول</Text>
+          <Text style={styles.loginBtnText}>لديّ حساب — </Text>
+          <Text style={styles.loginBtnHighlight}>تسجيل الدخول</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -118,92 +147,116 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.light.background,
+    backgroundColor: colors.light.navy,
     paddingHorizontal: 24,
     justifyContent: "space-between",
   },
-  brand: {
-    alignItems: "center",
-    gap: 12,
-    paddingTop: 20,
-  },
-  logoBox: {
-    width: 88,
-    height: 88,
-    borderRadius: 28,
-    backgroundColor: colors.light.navy,
+
+  /* Brand */
+  brand: { alignItems: "center", gap: 10, paddingTop: 16 },
+  logoRing: {
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    borderWidth: 2,
+    borderColor: "rgba(232,160,32,0.35)",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: colors.light.navy,
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
+    marginBottom: 4,
+  },
+  logoInner: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: "rgba(232,160,32,0.12)",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: colors.light.gold,
   },
   appName: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 40,
-    color: colors.light.navy,
-    letterSpacing: 2,
+    fontSize: 44,
+    color: "#fff",
+    letterSpacing: 3,
   },
   tagline: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 15,
-    color: colors.light.mutedForeground,
+    fontSize: 14,
+    color: "rgba(255,255,255,0.6)",
     textAlign: "center",
-    lineHeight: 24,
+    lineHeight: 22,
   },
-  roleSection: {
-    gap: 14,
+  trustRow: {
+    flexDirection: "row-reverse",
+    gap: 8,
+    marginTop: 6,
+    flexWrap: "wrap",
+    justifyContent: "center",
   },
+  trustChip: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(232,160,32,0.12)",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(232,160,32,0.25)",
+  },
+  trustText: {
+    fontFamily: "Cairo_500Medium",
+    fontSize: 11,
+    color: colors.light.gold,
+  },
+
+  /* Roles */
+  roleSection: { gap: 12 },
   roleTitle: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 20,
-    color: colors.light.foreground,
+    fontSize: 17,
+    color: "rgba(255,255,255,0.85)",
     textAlign: "right",
-    marginBottom: 4,
+    marginBottom: 2,
   },
   roleCard: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    backgroundColor: colors.light.card,
+    backgroundColor: "rgba(255,255,255,0.07)",
     borderRadius: 18,
     padding: 18,
     gap: 14,
-    borderWidth: 2,
-    borderColor: colors.light.border,
+    borderWidth: 1.5,
+    borderColor: "rgba(255,255,255,0.12)",
   },
   roleCardSelected: {
     borderColor: colors.light.gold,
-    backgroundColor: colors.light.goldLight,
+    backgroundColor: "rgba(232,160,32,0.10)",
   },
-  roleIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: colors.light.muted,
+  roleIconBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 15,
+    backgroundColor: "rgba(255,255,255,0.1)",
     alignItems: "center",
     justifyContent: "center",
   },
-  roleIconSelected: {
-    backgroundColor: colors.light.navy,
+  roleIconBoxSelected: {
+    backgroundColor: colors.light.gold,
   },
-  roleInfo: {
-    flex: 1,
-    gap: 4,
-  },
+  roleInfo: { flex: 1, gap: 4 },
   roleLabel: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 17,
-    color: colors.light.foreground,
+    fontSize: 16,
+    color: "rgba(255,255,255,0.9)",
     textAlign: "right",
   },
-  roleLabelSelected: {
-    color: colors.light.navy,
-  },
+  roleLabelSelected: { color: "#fff" },
   roleSub: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: colors.light.mutedForeground,
+    fontSize: 12,
+    color: "rgba(255,255,255,0.5)",
     textAlign: "right",
   },
   radioOuter: {
@@ -211,44 +264,58 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: colors.light.border,
+    borderColor: "rgba(255,255,255,0.3)",
     alignItems: "center",
     justifyContent: "center",
   },
-  radioOuterSelected: {
-    borderColor: colors.light.gold,
-  },
+  radioSelected: { borderColor: colors.light.gold },
   radioInner: {
     width: 10,
     height: 10,
     borderRadius: 5,
     backgroundColor: colors.light.gold,
   },
-  actions: {
-    gap: 12,
-  },
+
+  /* Actions */
+  actions: { gap: 12 },
   continueBtn: {
-    backgroundColor: colors.light.navy,
+    backgroundColor: colors.light.gold,
     borderRadius: 16,
-    paddingVertical: 17,
+    paddingVertical: 16,
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
   },
-  continueBtnDisabled: { opacity: 0.4 },
+  continueBtnDisabled: { opacity: 0.35 },
   continueBtnText: {
     fontFamily: "Cairo_700Bold",
     fontSize: 17,
-    color: "#fff",
+    color: colors.light.navy,
+  },
+  arrowBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "rgba(26,39,68,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   loginBtn: {
+    flexDirection: "row-reverse",
     alignItems: "center",
-    paddingVertical: 14,
+    justifyContent: "center",
+    paddingVertical: 12,
+    gap: 2,
   },
   loginBtnText: {
-    fontFamily: "Cairo_500Medium",
-    fontSize: 15,
+    fontFamily: "Cairo_400Regular",
+    fontSize: 14,
+    color: "rgba(255,255,255,0.55)",
+  },
+  loginBtnHighlight: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 14,
     color: colors.light.gold,
   },
 });

@@ -146,7 +146,6 @@ export default function SendParcelScreen() {
           deliveryLocation.lat, deliveryLocation.lng
         )
       : null;
-  const estimatedPrice = distanceKm && parcelSize ? estimatePrice(distanceKm, parcelSize) : null;
   const estimatedHours = distanceKm ? estimateHours(distanceKm) : null;
 
   const canNext1 = !!pickupLocation && !!deliveryLocation;
@@ -303,11 +302,11 @@ export default function SendParcelScreen() {
                     </View>
                     <View style={styles.distanceDivider} />
                     <View style={styles.distanceStat}>
-                      <Feather name="tag" size={16} color={colors.light.gold} />
-                      <Text style={[styles.distanceVal, { color: colors.light.gold }]}>
-                        من {estimatePrice(distanceKm, "documents")?.toLocaleString()}
+                      <Feather name="zap" size={16} color={colors.light.gold} />
+                      <Text style={[styles.distanceVal, { color: colors.light.gold, fontSize: 13 }]}>
+                        سيحدد الوكيل
                       </Text>
-                      <Text style={styles.distanceLabel}>سعر تقريبي (ر.ي)</Text>
+                      <Text style={styles.distanceLabel}>السعر</Text>
                     </View>
                   </View>
                 )}
@@ -362,14 +361,13 @@ export default function SendParcelScreen() {
                   </View>
                 </View>
 
-                {/* Price estimate */}
-                {estimatedPrice && parcelSize && (
-                  <View style={styles.priceEstimateBar}>
-                    <Text style={styles.priceEstimateLabel}>السعر التقريبي: </Text>
-                    <Text style={styles.priceEstimateValue}>{estimatedPrice.toLocaleString()} ر.ي</Text>
-                    <Text style={styles.priceEstimateSub}> ({distanceKm?.toFixed(0)} كم)</Text>
-                  </View>
-                )}
+                {/* Price note */}
+                <View style={styles.priceNoteBar}>
+                  <Feather name="zap" size={13} color={colors.light.gold} />
+                  <Text style={styles.priceNoteText}>
+                    سيحدد الوكيل السعر الفعلي بعد قبول طلبك وستتلقى إشعاراً فور تحديده
+                  </Text>
+                </View>
 
                 <View style={styles.field}>
                   <Text style={styles.fieldLabel}>الوزن التقريبي (كغ)</Text>
@@ -470,7 +468,7 @@ export default function SendParcelScreen() {
                     <Text style={styles.summaryVal}>{recipientPhone}</Text>
                     <Text style={styles.summaryKey}>هاتف المستلم</Text>
                   </View>
-                  {distanceKm != null && estimatedPrice && (
+                  {distanceKm != null && (
                     <>
                       <View style={styles.summaryDivider} />
                       <View style={styles.summaryRow}>
@@ -479,9 +477,9 @@ export default function SendParcelScreen() {
                       </View>
                       <View style={[styles.summaryRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
                         <Text style={[styles.summaryVal, { color: colors.light.gold }]}>
-                          {estimatedPrice.toLocaleString()} ر.ي
+                          ينتظر تسعيرة الوكيل
                         </Text>
-                        <Text style={styles.summaryKey}>السعر التقريبي</Text>
+                        <Text style={styles.summaryKey}>السعر</Text>
                       </View>
                     </>
                   )}
@@ -735,20 +733,23 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
 
-  priceEstimateBar: {
-    flexDirection: "row-reverse", alignItems: "center",
-    backgroundColor: "#ECFDF5", borderRadius: 10,
-    padding: 12, gap: 4,
-    borderWidth: 1, borderColor: "#A7F3D0",
+  priceNoteBar: {
+    flexDirection: "row-reverse",
+    alignItems: "flex-start",
+    backgroundColor: "rgba(232,160,32,0.08)",
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "rgba(232,160,32,0.2)",
   },
-  priceEstimateLabel: {
-    fontFamily: "Cairo_400Regular", fontSize: 13, color: "#065F46",
-  },
-  priceEstimateValue: {
-    fontFamily: "Cairo_700Bold", fontSize: 15, color: "#065F46",
-  },
-  priceEstimateSub: {
-    fontFamily: "Cairo_400Regular", fontSize: 11, color: "#10B981",
+  priceNoteText: {
+    fontFamily: "Cairo_400Regular",
+    fontSize: 13,
+    color: colors.light.foreground,
+    textAlign: "right",
+    flex: 1,
+    lineHeight: 22,
   },
 
   // Summary card (step 3)

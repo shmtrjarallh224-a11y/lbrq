@@ -18,20 +18,27 @@ import { OrderCard } from "@/components/OrderCard";
 type Filter = "all" | "transport" | "parcel";
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "الكل" },
-  { key: "transport", label: "نقليات" },
-  { key: "parcel", label: "طرود" },
+  { key: "all",       label: "الكل"     },
+  { key: "transport", label: "نقليات"   },
+  { key: "parcel",    label: "طرود"     },
 ];
 
 export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
-  const { shipments } = useApp();
+  const { shipments, currentUser } = useApp();
   const [filter, setFilter] = useState<Filter>("all");
 
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
 
+  // ── خاص بالمستخدم الحالي فقط ──
+  const myShipments = shipments.filter(
+    (s) => s.customerId === currentUser?.id
+  );
+
   const filtered =
-    filter === "all" ? shipments : shipments.filter((s) => s.type === filter);
+    filter === "all"
+      ? myShipments
+      : myShipments.filter((s) => s.type === filter);
 
   const renderItem = ({ item }: { item: Shipment }) => (
     <OrderCard
@@ -48,7 +55,7 @@ export default function OrdersScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>طلباتي</Text>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{shipments.length}</Text>
+          <Text style={styles.badgeText}>{myShipments.length}</Text>
         </View>
       </View>
 
@@ -88,6 +95,9 @@ export default function OrdersScreen() {
           <View style={styles.empty}>
             <Feather name="inbox" size={44} color={colors.light.border} />
             <Text style={styles.emptyText}>لا توجد طلبات بعد</Text>
+            <Text style={styles.emptySub}>
+              ابدأ بإرسال طرد أو حجز ديانة من الصفحة الرئيسية
+            </Text>
           </View>
         }
       />
@@ -152,17 +162,23 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontFamily: "Cairo_700Bold",
   },
-  list: {
-    paddingTop: 4,
-  },
+  list: { paddingTop: 4 },
   empty: {
     alignItems: "center",
     paddingTop: 60,
-    gap: 12,
+    gap: 10,
   },
   emptyText: {
     fontFamily: "Cairo_600SemiBold",
     fontSize: 16,
     color: colors.light.mutedForeground,
+  },
+  emptySub: {
+    fontFamily: "Cairo_400Regular",
+    fontSize: 13,
+    color: colors.light.mutedForeground,
+    textAlign: "center",
+    lineHeight: 22,
+    paddingHorizontal: 20,
   },
 });

@@ -17,6 +17,20 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import colors from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
 
+// ── تحويل الرقم إلى وصف عربي مختصر ──────────────────────────────────────────
+function priceSubtitle(n: number): string {
+  if (!n || n <= 0 || isNaN(n)) return "ريال يمني";
+  if (n >= 1_000_000) {
+    const m = n / 1_000_000;
+    return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1)} مليون ريال يمني`;
+  }
+  if (n >= 1000) {
+    const k = n / 1000;
+    return `${k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)} ألف ريال يمني`;
+  }
+  return `${n.toLocaleString()} ريال يمني`;
+}
+
 export default function SetPriceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -109,21 +123,23 @@ export default function SetPriceScreen() {
               <Text style={styles.fieldLabel}>مبلغ الشحن (ريال يمني) *</Text>
               <View style={styles.amountBox}>
                 <Text style={styles.currency}>ر.ي</Text>
-                <TextInput
-                  style={styles.amountInput}
-                  placeholder="أدخل المبلغ"
-                  value={amount}
-                  onChangeText={setAmount}
-                  keyboardType="numeric"
-                  textAlign="right"
-                  placeholderTextColor={colors.light.mutedForeground}
-                />
+                <View style={{ flex: 1 }}>
+                  <TextInput
+                    style={styles.amountInput}
+                    placeholder="0"
+                    value={amount}
+                    onChangeText={setAmount}
+                    keyboardType="numeric"
+                    textAlign="right"
+                    placeholderTextColor={colors.light.mutedForeground}
+                  />
+                  {amount && parseFloat(amount) > 0 && (
+                    <Text style={styles.amountSubtitle}>
+                      {priceSubtitle(parseFloat(amount))}
+                    </Text>
+                  )}
+                </View>
               </View>
-              {amount && parseFloat(amount) > 0 && (
-                <Text style={styles.amountPreview}>
-                  {parseFloat(amount).toLocaleString()} ريال يمني
-                </Text>
-              )}
             </View>
 
             <View style={styles.field}>
@@ -304,17 +320,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   amountInput: {
-    flex: 1,
     fontFamily: "Cairo_700Bold",
-    fontSize: 22,
+    fontSize: 26,
     color: colors.light.navy,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    textAlign: "right",
   },
-  amountPreview: {
+  amountSubtitle: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 13,
+    fontSize: 11,
     color: colors.light.mutedForeground,
     textAlign: "right",
+    paddingBottom: 8,
+    letterSpacing: 0.2,
   },
   daysRow: {
     flexDirection: "row-reverse",
