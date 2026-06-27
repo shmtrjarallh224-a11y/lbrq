@@ -1,0 +1,1 @@
+- [Admin dashboard auth system](admin-auth.md) — client-side only auth with localStorage, 5 roles, 30-min idle timeout, no backend DB yet.
