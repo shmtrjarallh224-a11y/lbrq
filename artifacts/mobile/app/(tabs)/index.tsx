@@ -80,24 +80,28 @@ export default function HomeScreen() {
 
         {/* ── Hero Banner ───────────────────────────────────────── */}
         <View style={styles.heroBanner}>
-          <View style={styles.heroLeft}>
-            <Text style={styles.heroTitle}>شحن آمن عبر اليمن</Text>
-            <Text style={styles.heroSub}>
-              ربط المحافظات بشبكة نقل موثوقة وسريعة
-            </Text>
-            <View style={styles.heroBadges}>
-              <View style={styles.heroBadge}>
-                <Feather name="shield" size={11} color={colors.light.gold} />
-                <Text style={styles.heroBadgeText}>ضمان 100%</Text>
-              </View>
-              <View style={styles.heroBadge}>
-                <Feather name="clock" size={11} color={colors.light.gold} />
-                <Text style={styles.heroBadgeText}>تتبع فوري</Text>
+          {/* خط ذهبي علوي */}
+          <View style={styles.heroBannerAccent} />
+          <View style={styles.heroBannerBody}>
+            <View style={styles.heroLeft}>
+              <Text style={styles.heroTitle}>شحن آمن عبر اليمن</Text>
+              <Text style={styles.heroSub}>
+                ربط المحافظات بشبكة نقل موثوقة وسريعة
+              </Text>
+              <View style={styles.heroBadges}>
+                <View style={styles.heroBadge}>
+                  <Feather name="shield" size={11} color={colors.light.gold} />
+                  <Text style={styles.heroBadgeText}>ضمان 100%</Text>
+                </View>
+                <View style={styles.heroBadge}>
+                  <Feather name="clock" size={11} color={colors.light.gold} />
+                  <Text style={styles.heroBadgeText}>تتبع فوري</Text>
+                </View>
               </View>
             </View>
-          </View>
-          <View style={styles.heroIcon}>
-            <Feather name="zap" size={42} color={colors.light.gold} />
+            <View style={styles.heroIcon}>
+              <Feather name="zap" size={36} color={colors.light.gold} />
+            </View>
           </View>
         </View>
 
@@ -315,27 +319,41 @@ const styles = StyleSheet.create({
   },
   notifBadgeText: { fontFamily: "Cairo_700Bold", fontSize: 9, color: "#fff" },
 
-  // Hero Banner
+  // Hero Banner — بطاقة بيضاء مع شريط ذهبي علوي
   heroBanner: {
-    backgroundColor: colors.light.navy,
+    backgroundColor: "#fff",
     borderRadius: 20,
-    padding: 22,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: colors.light.border,
+    shadowColor: colors.light.navy,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  heroBannerAccent: {
+    height: 4,
+    backgroundColor: colors.light.gold,
+  },
+  heroBannerBody: {
     flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 16,
+    gap: 14,
+    padding: 20,
   },
   heroLeft: { flex: 1, gap: 8 },
   heroTitle: {
     fontFamily: "Cairo_700Bold",
-    fontSize: 19,
-    color: "#fff",
+    fontSize: 18,
+    color: colors.light.navy,
     textAlign: "right",
     lineHeight: 28,
   },
   heroSub: {
     fontFamily: "Cairo_400Regular",
     fontSize: 12,
-    color: "rgba(255,255,255,0.7)",
+    color: colors.light.mutedForeground,
     textAlign: "right",
     lineHeight: 20,
   },
@@ -344,10 +362,12 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "rgba(232,160,32,0.18)",
+    backgroundColor: colors.light.goldLight,
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: colors.light.gold,
   },
   heroBadgeText: {
     fontFamily: "Cairo_600SemiBold",
@@ -355,14 +375,13 @@ const styles = StyleSheet.create({
     color: colors.light.gold,
   },
   heroIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "rgba(232,160,32,0.12)",
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: colors.light.navy,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: "rgba(232,160,32,0.25)",
+    flexShrink: 0,
   },
 
   // Section labels
