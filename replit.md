@@ -33,6 +33,10 @@
 
 ## Architecture decisions
 
+- Backend + PostgreSQL added: 14-table Drizzle schema (`lib/db/src/schema/`), Express API (`artifacts/api-server/src/routes/`), seed (`scripts/src/seed.ts`). Handover dumps + docs in `delivery/`.
+- API never returns `passwordHash`; `payments.order_id` & `commissions.order_id` are unique; `orders.customer_id` is ON DELETE RESTRICT; wallets reconcile to their transactions.
+- API endpoints currently unauthenticated (dev/handover) — add auth middleware before production.
+- Frontends still use AsyncStorage/localStorage and are NOT yet wired to the API (next step).
 - Frontend-only first build: all state in AsyncStorage via AppContext, no backend calls
 - Arabic RTL via `I18nManager.forceRTL(true)` in root layout
 - Cairo Google Font for Arabic typography

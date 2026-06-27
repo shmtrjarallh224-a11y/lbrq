@@ -1,1 +1,2 @@
 - [Admin dashboard auth system](admin-auth.md) — client-side only auth with localStorage, 5 roles, 30-min idle timeout, no backend DB yet.
+- [Backend + DB delivery](backend-delivery.md) — real PostgreSQL + Drizzle (14 tables) + Express API + seed; handover dumps in delivery/; frontends not yet wired to API.

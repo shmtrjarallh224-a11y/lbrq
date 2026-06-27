@@ -17,3 +17,15 @@ id = "rWkIR9A2sQu1jSGauAaNY"
 uri = "file://attached_assets/qr/albarq-expo-qr.png"
 type = "image"
 title = "باركود البرق — افتحه عبر Expo Go"
+
+[[outputs]]
+id = "rqiEpZgA3sWtFCypB3LnU"
+uri = "file://delivery/albarq-source.tar.gz"
+type = "unspecified"
+title = "الكود المصدري الكامل + مجلد delivery (database.sql, backup.sql, .env.example, README.md)"
+
+[[outputs]]
+id = "vldHbhRnnxqXJuSrMdPgw"
+uri = "file://delivery/README.md"
+type = "text"
+title = "README.md — دليل التثبيت والتشغيل والنقل"
