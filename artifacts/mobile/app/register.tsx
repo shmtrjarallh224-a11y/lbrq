@@ -328,7 +328,7 @@ export default function RegisterScreen() {
               </View>
 
               <View style={styles.infoCard}>
-                <Text style={styles.infoTitle}>✓ مزايا انضمامك لواصِل</Text>
+                <Text style={styles.infoTitle}>✓ مزايا انضمامك لالبرق</Text>
                 {[
                   "تصلك الطلبات من العملاء في منطقتك أولاً",
                   "أنت من تحدد السعر وتقبل أو ترفض الطلب",
@@ -377,7 +377,7 @@ export default function RegisterScreen() {
                   {termsAgreed && <Feather name="check" size={14} color="#fff" />}
                 </View>
                 <Text style={styles.agreeText}>
-                  أوافق على جميع الشروط والضمانات، وأتعهد بالحضور لمكتب واصِل في صنعاء - شارع حدة لاستكمال التسجيل الرسمي.
+                  أوافق على جميع الشروط والضمانات، وأتعهد بالحضور لمكتب البرق في صنعاء - شارع حدة لاستكمال التسجيل الرسمي.
                 </Text>
               </TouchableOpacity>
 

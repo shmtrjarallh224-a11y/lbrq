@@ -48,7 +48,7 @@ export default function SendParcelScreen() {
   const handleSubmit = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const id = "s" + Date.now();
-    const trackingCode = "WS-2024-" + Math.floor(10000 + Math.random() * 90000);
+    const trackingCode = "BR-2024-" + Math.floor(10000 + Math.random() * 90000);
 
     addShipment({
       id,
@@ -245,7 +245,7 @@ export default function SendParcelScreen() {
               <View style={styles.infoBox}>
                 <Feather name="shield" size={14} color={colors.light.gold} />
                 <Text style={styles.infoText}>
-                  جميع الطرود تُغلف بلاصق واصِل الأمني ومضمونة 100%
+                  جميع الطرود تُغلف بلاصق البرق الأمني ومضمونة 100%
                 </Text>
               </View>
             </View>

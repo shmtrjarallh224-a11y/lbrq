@@ -73,7 +73,7 @@ export default function TrackScreen() {
           </TouchableOpacity>
           <TextInput
             style={styles.searchInput}
-            placeholder="WS-2024-00123"
+            placeholder="BR-2024-00123"
             value={code}
             onChangeText={(t) => {
               setCode(t);

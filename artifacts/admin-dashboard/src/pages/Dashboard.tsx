@@ -50,7 +50,7 @@ export default function Dashboard() {
       {/* Page title */}
       <div>
         <h1 className="text-2xl font-bold text-foreground">لوحة التحكم</h1>
-        <p className="text-muted-foreground text-sm mt-1">نظرة عامة على أداء منصة واصِل</p>
+        <p className="text-muted-foreground text-sm mt-1">نظرة عامة على أداء منصة البرق</p>
       </div>
 
       {/* KPI Cards */}

@@ -201,7 +201,7 @@ const DEMO_DRIVER: AuthUser = {
   type: "driver",
   name: "محمد حسين الحمدي",
   phone: "777654321",
-  email: "driver@wasil.ye",
+  email: "driver@albarq.ye",
   governorate: "أمانة العاصمة",
   vehicleType: "pickup",
   vehicleBodyType: "open",
@@ -217,7 +217,7 @@ const DEMO_CUSTOMER: AuthUser = {
   type: "customer",
   name: "أحمد علي الشرجبي",
   phone: "777123456",
-  email: "ahmed@wasil.ye",
+  email: "ahmed@albarq.ye",
   governorate: "أمانة العاصمة",
   rating: 5,
   tripsCount: 3,
@@ -228,7 +228,7 @@ const DEMO_CUSTOMER: AuthUser = {
 const SEED_SHIPMENTS: Shipment[] = [
   {
     id: "s1",
-    trackingCode: "WS-2024-00123",
+    trackingCode: "BR-2024-00123",
     type: "parcel",
     from: "أمانة العاصمة",
     to: "عدن",
@@ -255,7 +255,7 @@ const SEED_SHIPMENTS: Shipment[] = [
   },
   {
     id: "s2",
-    trackingCode: "WS-2024-00098",
+    trackingCode: "BR-2024-00098",
     type: "transport",
     from: "أمانة العاصمة",
     to: "حضرموت",
@@ -270,7 +270,7 @@ const SEED_SHIPMENTS: Shipment[] = [
   },
   {
     id: "s3",
-    trackingCode: "WS-2024-00071",
+    trackingCode: "BR-2024-00071",
     type: "parcel",
     from: "تعز",
     to: "الحديدة",

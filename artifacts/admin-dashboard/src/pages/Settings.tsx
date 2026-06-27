@@ -5,9 +5,9 @@ import { cn } from "@/lib/utils";
 export default function Settings() {
   const [saved, setSaved] = useState(false);
   const [settings, setSettings] = useState({
-    appName: "واصِل",
+    appName: "البرق",
     supportPhone: "777000111",
-    supportEmail: "support@wasil.ye",
+    supportEmail: "support@albarq.ye",
     officeAddress: "صنعاء - شارع حدة - برج الأعمال",
     parcelRate: 300,
     minParcelWeight: 0.5,
@@ -32,7 +32,7 @@ export default function Settings() {
     <div className="space-y-6 max-w-3xl">
       <div>
         <h1 className="text-2xl font-bold">الإعدادات</h1>
-        <p className="text-sm text-muted-foreground mt-0.5">إدارة إعدادات منصة واصِل</p>
+        <p className="text-sm text-muted-foreground mt-0.5">إدارة إعدادات منصة البرق</p>
       </div>
 
       {/* General */}

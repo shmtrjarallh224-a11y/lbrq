@@ -73,10 +73,10 @@ export default function HomeScreen() {
             <Text style={styles.greetingName}>
               {user?.name?.split(" ")[0] ?? "مرحباً"} 👋
             </Text>
-            <Text style={styles.greetingText}>مرحباً بك في واصِل</Text>
+            <Text style={styles.greetingText}>مرحباً بك في البرق</Text>
           </View>
           <View style={styles.logoBox}>
-            <Text style={styles.logo}>واصِل</Text>
+            <Text style={styles.logo}>البرق</Text>
           </View>
         </View>
 

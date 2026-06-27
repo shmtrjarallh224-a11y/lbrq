@@ -38,7 +38,7 @@ export default function OnboardingScreen() {
         <View style={styles.logoBox}>
           <Feather name="truck" size={36} color={colors.light.gold} />
         </View>
-        <Text style={styles.appName}>واصِل</Text>
+        <Text style={styles.appName}>البرق</Text>
         <Text style={styles.tagline}>شحن آمن وموثوق عبر كل اليمن</Text>
       </View>
 

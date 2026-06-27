@@ -48,7 +48,7 @@ export default function Layout({ children }: LayoutProps) {
               <Truck size={20} className="text-[#0D1628]" />
             </div>
             <div>
-              <p className="font-bold text-xl leading-tight">واصِل</p>
+              <p className="font-bold text-xl leading-tight">البرق</p>
               <p className="text-xs text-white/50">لوحة التحكم</p>
             </div>
           </div>
@@ -94,7 +94,7 @@ export default function Layout({ children }: LayoutProps) {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold truncate">المالك</p>
-              <p className="text-xs text-white/50 truncate">admin@wasil.ye</p>
+              <p className="text-xs text-white/50 truncate">admin@albarq.ye</p>
             </div>
             <button className="text-white/40 hover:text-white transition-colors">
               <LogOut size={16} />

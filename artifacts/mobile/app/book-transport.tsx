@@ -54,7 +54,7 @@ export default function BookTransportScreen() {
   const handleSubmit = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const id = "s" + Date.now();
-    const trackingCode = "WS-2024-" + Math.floor(10000 + Math.random() * 90000);
+    const trackingCode = "BR-2024-" + Math.floor(10000 + Math.random() * 90000);
 
     addShipment({
       id,

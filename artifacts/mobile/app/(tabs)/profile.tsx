@@ -121,7 +121,7 @@ export default function ProfileScreen() {
         <View style={styles.verifiedText}>
           <Text style={styles.verifiedTitle}>عميل موثق ✓</Text>
           <Text style={styles.verifiedSub}>
-            حسابك محمي ومعتمد بضمانة واصِل الكاملة
+            حسابك محمي ومعتمد بضمانة البرق الكاملة
           </Text>
         </View>
         <View style={styles.verifiedIcon}>
@@ -151,7 +151,7 @@ export default function ProfileScreen() {
         <Text style={styles.logoutText}>تسجيل الخروج</Text>
       </TouchableOpacity>
 
-      <Text style={styles.footer}>واصِل © 2024 • صنعاء - شارع حدة</Text>
+      <Text style={styles.footer}>البرق © 2024 • صنعاء - شارع حدة</Text>
 
       {/* Edit Modal — Name is LOCKED */}
       <Modal visible={editing} animationType="slide" presentationStyle="pageSheet">
