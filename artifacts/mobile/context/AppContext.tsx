@@ -14,13 +14,32 @@ export type ShipmentStatus =
   | "driver_accepted"
   | "price_pending"
   | "confirmed"
-  | "in_transit"
-  | "arriving"
+  | "packed"        // طرود: تم التعبئة في مكتب حدة
+  | "in_transit"    // طرود: بدء الشحن | ديانات: تحركت
+  | "approaching"   // ديانات: اقتربت
+  | "arriving"      // طرود: تم الاستلام في المكتب | ديانات: وصلت
   | "delivered"
   | "cancelled";
 
 export type ShipmentType = "transport" | "parcel";
 export type VehicleType = "trailer" | "large_truck" | "medium_truck" | "pickup";
+export type ParcelSize = "documents" | "small_carton" | "large_carton";
+export type PickupLocation = "hada_office" | "manual";
+export type CargoType = "furniture" | "commercial" | "building_materials" | "other";
+export type VehicleBodyType = "open" | "closed";
+
+export const PARCEL_SIZE_LABELS: Record<ParcelSize, string> = {
+  documents: "وثائق / رسائل",
+  small_carton: "كرتون صغير",
+  large_carton: "كرتون كبير",
+};
+
+export const CARGO_TYPE_LABELS: Record<CargoType, string> = {
+  furniture: "أثاث منزلي",
+  commercial: "بضاعة تجارية",
+  building_materials: "مواد بناء",
+  other: "أخرى / متنوعة",
+};
 
 export interface TimelineEvent {
   status: string;
@@ -56,6 +75,28 @@ export interface Shipment {
   priceQuote?: PriceQuote;
   isVerifiedDriver?: boolean;
   timeline: TimelineEvent[];
+  bids?: DriverBid[];
+  // New fields
+  parcelSize?: ParcelSize;
+  pickupLocation?: PickupLocation;
+  pickupAddress?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  cargoType?: CargoType;
+  vehicleBodyType?: VehicleBodyType;
+}
+
+export interface DriverBid {
+  id: string;
+  driverId: string;
+  driverName: string;
+  region: string;
+  vehicleType: VehicleType;
+  price: number;
+  estimatedHours: number;
+  rating: number;
+  tripsCount: number;
+  verified: boolean;
 }
 
 export interface ChatMessage {
@@ -87,6 +128,7 @@ export interface AuthUser {
   governorate: string;
   vehicleType?: VehicleType;
   licensePlate?: string;
+  vehicleBodyType?: VehicleBodyType;
   rating: number;
   tripsCount: number;
   verified: boolean;
@@ -102,6 +144,17 @@ export const VEHICLE_LABELS: Record<VehicleType, string> = {
   pickup: "ديانة",
 };
 
+export const STATUS_NOTIFICATION_LABELS: Partial<Record<ShipmentStatus, string>> = {
+  driver_accepted: "قبل الوكيل طلبك ✓",
+  price_pending: "💰 وصلتك تسعيرة جديدة",
+  confirmed: "🎉 تم تأكيد شحنتك",
+  packed: "📦 تم تعبئة طردك وجاهز للشحن",
+  in_transit: "🚛 بشرى سارة! شحنتك أصبحت (قيد الشحن) الآن",
+  approaching: "⚡ بشرى سارة! الديانة أصبحت (اقتربت) الآن",
+  arriving: "🎯 بشرى سارة! شحنتك أصبحت (قيد الوصول) الآن",
+  delivered: "✅ تم تسليم شحنتك بنجاح",
+};
+
 const buildTimeline = (
   type: ShipmentType,
   status: ShipmentStatus
@@ -113,18 +166,20 @@ const buildTimeline = (
           { s: "driver_accepted", label: "قبل الوكيل الطلب" },
           { s: "price_pending", label: "تم إرسال التسعيرة" },
           { s: "confirmed", label: "تم تأكيد الشحنة" },
-          { s: "in_transit", label: "قيد الشحن" },
-          { s: "arriving", label: "قيد الوصول" },
+          { s: "in_transit", label: "تحركت الديانة" },
+          { s: "approaching", label: "الديانة اقتربت" },
+          { s: "arriving", label: "وصلت للوجهة" },
           { s: "delivered", label: "تم التسليم" },
         ]
       : [
           { s: "pending_driver", label: "تم تسجيل الطرد" },
-          { s: "driver_accepted", label: "قبل الوكيل الطرد" },
+          { s: "driver_accepted", label: "قبل مكتب حدة الطرد" },
           { s: "price_pending", label: "تم إرسال التسعيرة" },
-          { s: "confirmed", label: "تم الفحص والتغليف الأمني" },
-          { s: "in_transit", label: "قيد الشحن" },
-          { s: "arriving", label: "وصل لمنطقتك" },
-          { s: "delivered", label: "تم التسليم" },
+          { s: "confirmed", label: "تم تأكيد الطلب" },
+          { s: "packed", label: "تم التعبئة في المكتب" },
+          { s: "in_transit", label: "بدأ الشحن" },
+          { s: "arriving", label: "تم الاستلام في مكتب الوكيل" },
+          { s: "delivered", label: "تم التسليم للمستلم" },
         ];
 
   const order = steps.map((s) => s.s);
@@ -148,7 +203,8 @@ const DEMO_DRIVER: AuthUser = {
   phone: "777654321",
   email: "driver@wasil.ye",
   governorate: "أمانة العاصمة",
-  vehicleType: "trailer",
+  vehicleType: "pickup",
+  vehicleBodyType: "open",
   licensePlate: "أ ب 1234",
   rating: 4.8,
   tripsCount: 142,
@@ -182,7 +238,10 @@ const SEED_SHIPMENTS: Shipment[] = [
     driverId: "driver-demo-1",
     driverName: "محمد حسين الحمدي",
     driverPhone: "777654321",
-    weight: 12,
+    parcelSize: "small_carton",
+    pickupLocation: "hada_office",
+    recipientName: "عبدالله أحمد",
+    recipientPhone: "777999111",
     cargoDescription: "ملابس وأغراض شخصية",
     price: 3500,
     isVerifiedDriver: true,
@@ -203,7 +262,9 @@ const SEED_SHIPMENTS: Shipment[] = [
     status: "pending_driver",
     createdAt: "2024-01-16",
     customerId: "customer-demo-1",
-    vehicleType: "trailer",
+    vehicleType: "pickup",
+    vehicleBodyType: "open",
+    cargoType: "building_materials",
     cargoDescription: "حديد ومواد بناء",
     timeline: buildTimeline("transport", "pending_driver"),
   },
@@ -216,7 +277,10 @@ const SEED_SHIPMENTS: Shipment[] = [
     status: "delivered",
     createdAt: "2024-01-10",
     customerId: "customer-demo-1",
-    weight: 5,
+    parcelSize: "documents",
+    pickupLocation: "hada_office",
+    recipientName: "خالد محمد",
+    recipientPhone: "773123456",
     cargoDescription: "وثائق ومستندات",
     price: 1800,
     isVerifiedDriver: true,
@@ -248,6 +312,8 @@ interface AppContextType {
   customerAcceptPrice: (shipmentId: string) => void;
   customerRejectPrice: (shipmentId: string) => void;
   cancelShipment: (shipmentId: string) => void;
+  driverUpdateStatus: (shipmentId: string, newStatus: ShipmentStatus) => void;
+  acceptBid: (shipmentId: string, bidId: string) => void;
 
   // Chat
   chatMessages: Record<string, ChatMessage[]>;
@@ -289,11 +355,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     load();
   }, []);
-
-  const saveShipments = (updated: Shipment[]) => {
-    AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
-    setShipments(updated);
-  };
 
   const addNotification = useCallback(
     (notif: Omit<Notification, "id" | "read" | "createdAt">) => {
@@ -356,7 +417,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updateCurrentUser = useCallback((data: Partial<AuthUser>) => {
     setCurrentUser((prev) => {
       if (!prev) return prev;
-      const updated = { ...prev, ...data };
+      // Name is locked — never allow name changes via updateCurrentUser
+      const safeData = { ...data };
+      delete safeData.name;
+      const updated = { ...prev, ...safeData };
       setAllUsers((users) => {
         const u = users.map((u) => (u.id === prev.id ? updated : u));
         AsyncStorage.setItem("wasil_all_users", JSON.stringify(u));
@@ -381,7 +445,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setShipments((prev) => {
         const updated = prev.map((s) => {
           if (s.id !== shipmentId) return s;
-          const u = {
+          return {
             ...s,
             status: "driver_accepted" as ShipmentStatus,
             driverId: currentUser.id,
@@ -390,7 +454,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             isVerifiedDriver: currentUser.verified,
             timeline: buildTimeline(s.type, "driver_accepted"),
           };
-          return u;
         });
         AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
         return updated;
@@ -474,6 +537,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const acceptBid = useCallback(
+    (shipmentId: string, bidId: string) => {
+      setShipments((prev) => {
+        const updated = prev.map((s) => {
+          if (s.id !== shipmentId) return s;
+          const bid = s.bids?.find((b) => b.id === bidId);
+          if (!bid) return s;
+          return {
+            ...s,
+            status: "confirmed" as ShipmentStatus,
+            driverId: bid.driverId,
+            driverName: bid.driverName,
+            isVerifiedDriver: bid.verified,
+            price: bid.price,
+            timeline: buildTimeline(s.type, "confirmed"),
+          };
+        });
+        AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+        return updated;
+      });
+    },
+    []
+  );
+
+  // One-tap status update by driver (تحركت / اقتربت / وصلت / تم التعبئة / بدء الشحن / تم الاستلام)
+  const driverUpdateStatus = useCallback(
+    (shipmentId: string, newStatus: ShipmentStatus) => {
+      setShipments((prev) => {
+        const updated = prev.map((s) => {
+          if (s.id !== shipmentId) return s;
+          const newTimeline = buildTimeline(s.type, newStatus);
+          return { ...s, status: newStatus, timeline: newTimeline };
+        });
+        AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+        return updated;
+      });
+      // Auto-notify customer
+      const s = shipments.find((s) => s.id === shipmentId);
+      const notifTitle = STATUS_NOTIFICATION_LABELS[newStatus];
+      if (notifTitle && s) {
+        addNotification({
+          orderId: shipmentId,
+          title: notifTitle,
+          body: `شحنتك ${s.trackingCode} تم تحديثها`,
+        });
+      }
+    },
+    [shipments, addNotification]
+  );
+
   const sendMessage = useCallback(
     (msg: Omit<ChatMessage, "id" | "timestamp">) => {
       setChatMessages((prev) => {
@@ -517,6 +630,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         customerAcceptPrice,
         customerRejectPrice,
         cancelShipment,
+        driverUpdateStatus,
+        acceptBid,
         chatMessages,
         sendMessage,
         notifications,

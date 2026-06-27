@@ -22,7 +22,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { currentUser, updateCurrentUser, logout, shipments } = useApp();
   const [editing, setEditing] = useState(false);
-  const [draftName, setDraftName] = useState(currentUser?.name ?? "");
+  // Name is NOT editable — we only allow phone, email, governorate
   const [draftPhone, setDraftPhone] = useState(currentUser?.phone ?? "");
   const [draftEmail, setDraftEmail] = useState(currentUser?.email ?? "");
   const [draftGov, setDraftGov] = useState(currentUser?.governorate ?? "");
@@ -38,7 +38,6 @@ export default function ProfileScreen() {
   const handleSave = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     updateCurrentUser({
-      name: draftName,
       phone: draftPhone,
       email: draftEmail,
       governorate: draftGov,
@@ -52,7 +51,6 @@ export default function ProfileScreen() {
   };
 
   const openEdit = () => {
-    setDraftName(currentUser?.name ?? "");
     setDraftPhone(currentUser?.phone ?? "");
     setDraftEmail(currentUser?.email ?? "");
     setDraftGov(currentUser?.governorate ?? "");
@@ -103,14 +101,17 @@ export default function ProfileScreen() {
 
       <View style={styles.statsRow}>
         <View style={styles.statCard}>
+          <Feather name="package" size={18} color={colors.light.gold} />
           <Text style={styles.statNum}>{myShipments.length}</Text>
           <Text style={styles.statLabel}>إجمالي الطلبات</Text>
         </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statNum}>{active}</Text>
-          <Text style={styles.statLabel}>نشطة</Text>
+        <View style={[styles.statCard, { flex: 1.2 }]}>
+          <Feather name="shield" size={18} color={colors.light.success} />
+          <Text style={styles.statNum}>100%</Text>
+          <Text style={styles.statLabel}>نسبة الأمان</Text>
         </View>
         <View style={styles.statCard}>
+          <Feather name="check-circle" size={18} color={colors.light.success} />
           <Text style={styles.statNum}>{delivered}</Text>
           <Text style={styles.statLabel}>مكتملة</Text>
         </View>
@@ -152,7 +153,7 @@ export default function ProfileScreen() {
 
       <Text style={styles.footer}>واصِل © 2024 • صنعاء - شارع حدة</Text>
 
-      {/* Edit Modal */}
+      {/* Edit Modal — Name is LOCKED */}
       <Modal visible={editing} animationType="slide" presentationStyle="pageSheet">
         <View
           style={[
@@ -171,16 +172,24 @@ export default function ProfileScreen() {
           </View>
 
           <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+            {/* Name — LOCKED (read-only) */}
             <View style={styles.field}>
-              <Text style={styles.fieldLabel}>الاسم الكامل</Text>
-              <TextInput
-                style={styles.fieldInput}
-                value={draftName}
-                onChangeText={setDraftName}
-                textAlign="right"
-                placeholderTextColor={colors.light.mutedForeground}
-              />
+              <View style={styles.fieldLabelRow}>
+                <View style={styles.lockBadge}>
+                  <Feather name="lock" size={11} color="#fff" />
+                  <Text style={styles.lockBadgeText}>مقفل</Text>
+                </View>
+                <Text style={styles.fieldLabel}>الاسم الكامل</Text>
+              </View>
+              <View style={styles.lockedInput}>
+                <Feather name="lock" size={14} color={colors.light.mutedForeground} />
+                <Text style={styles.lockedInputText}>{currentUser.name}</Text>
+              </View>
+              <Text style={styles.lockedNote}>
+                الاسم لا يمكن تغييره بعد إنشاء الحساب. تواصل مع الدعم إن احتجت تعديله.
+              </Text>
             </View>
+
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>رقم الهاتف</Text>
               <TextInput
@@ -192,6 +201,7 @@ export default function ProfileScreen() {
                 placeholderTextColor={colors.light.mutedForeground}
               />
             </View>
+
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>البريد الإلكتروني</Text>
               <TextInput
@@ -204,6 +214,7 @@ export default function ProfileScreen() {
                 placeholderTextColor={colors.light.mutedForeground}
               />
             </View>
+
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>المحافظة</Text>
               <GovernorateSelector value={draftGov} onChange={setDraftGov} />
@@ -218,163 +229,64 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.light.background },
   content: { paddingHorizontal: 20, gap: 14 },
-  pageTitle: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 26,
-    color: colors.light.foreground,
-    textAlign: "right",
-  },
-  profileCard: {
-    backgroundColor: colors.light.navy,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: "center",
-    gap: 8,
-    position: "relative",
-  },
-  editBtn: {
-    position: "absolute",
-    top: 16,
-    left: 16,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.light.gold,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
+  pageTitle: { fontFamily: "Cairo_700Bold", fontSize: 26, color: colors.light.foreground, textAlign: "right" },
+  profileCard: { backgroundColor: colors.light.navy, borderRadius: 20, padding: 24, alignItems: "center", gap: 8, position: "relative" },
+  editBtn: { position: "absolute", top: 16, left: 16, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" },
+  avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.light.gold, alignItems: "center", justifyContent: "center", marginBottom: 4 },
   avatarText: { fontFamily: "Cairo_700Bold", fontSize: 32, color: colors.light.navy },
   name: { fontFamily: "Cairo_700Bold", fontSize: 20, color: "#fff", textAlign: "center" },
   infoRow: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
   infoText: { fontFamily: "Cairo_400Regular", fontSize: 14, color: "rgba(255,255,255,0.75)" },
   statsRow: { flexDirection: "row-reverse", gap: 10 },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.light.card,
-    borderRadius: 14,
-    padding: 14,
+  statCard: { flex: 1, backgroundColor: colors.light.card, borderRadius: 14, padding: 14, alignItems: "center", gap: 4, borderWidth: 1, borderColor: colors.light.border },
+  statNum: { fontFamily: "Cairo_700Bold", fontSize: 24, color: colors.light.navy },
+  statLabel: { fontFamily: "Cairo_400Regular", fontSize: 12, color: colors.light.mutedForeground, textAlign: "center" },
+  verifiedCard: { backgroundColor: colors.light.goldLight, borderRadius: 14, padding: 16, flexDirection: "row-reverse", alignItems: "center", gap: 12, borderWidth: 1, borderColor: colors.light.gold },
+  verifiedText: { flex: 1, gap: 4 },
+  verifiedTitle: { fontFamily: "Cairo_700Bold", fontSize: 15, color: colors.light.navy, textAlign: "right" },
+  verifiedSub: { fontFamily: "Cairo_400Regular", fontSize: 13, color: colors.light.mutedForeground, textAlign: "right", lineHeight: 20 },
+  verifiedIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: "rgba(232,160,32,0.15)", alignItems: "center", justifyContent: "center" },
+  menu: { backgroundColor: colors.light.card, borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: colors.light.border },
+  menuItem: { flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 16, paddingVertical: 16, gap: 12 },
+  menuItemBorder: { borderBottomWidth: 1, borderBottomColor: colors.light.border },
+  menuIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.light.goldLight, alignItems: "center", justifyContent: "center" },
+  menuLabel: { flex: 1, fontFamily: "Cairo_500Medium", fontSize: 15, color: colors.light.foreground, textAlign: "right" },
+  logoutBtn: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, backgroundColor: "#FEE2E2", borderRadius: 14, paddingVertical: 16 },
+  logoutText: { fontFamily: "Cairo_600SemiBold", fontSize: 16, color: "#991B1B" },
+  footer: { fontFamily: "Cairo_400Regular", fontSize: 13, color: colors.light.mutedForeground, textAlign: "center" },
+  modal: { flex: 1, backgroundColor: colors.light.background },
+  modalHeader: { flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 20, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.light.border },
+  modalTitle: { flex: 1, fontFamily: "Cairo_700Bold", fontSize: 18, color: colors.light.foreground, textAlign: "center" },
+  saveBtn: { fontFamily: "Cairo_700Bold", fontSize: 16, color: colors.light.gold },
+  field: { gap: 8 },
+  fieldLabelRow: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
+  fieldLabel: { fontFamily: "Cairo_600SemiBold", fontSize: 14, color: colors.light.foreground, textAlign: "right" },
+  lockBadge: { flexDirection: "row-reverse", alignItems: "center", gap: 3, backgroundColor: "#6B7280", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 20 },
+  lockBadgeText: { fontFamily: "Cairo_600SemiBold", fontSize: 10, color: "#fff" },
+  lockedInput: {
+    flexDirection: "row-reverse",
     alignItems: "center",
-    gap: 4,
+    gap: 10,
+    backgroundColor: colors.light.muted,
+    borderRadius: colors.radius,
     borderWidth: 1,
     borderColor: colors.light.border,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
-  statNum: { fontFamily: "Cairo_700Bold", fontSize: 24, color: colors.light.navy },
-  statLabel: {
+  lockedInputText: {
+    fontFamily: "Cairo_400Regular",
+    fontSize: 15,
+    color: colors.light.mutedForeground,
+    flex: 1,
+    textAlign: "right",
+  },
+  lockedNote: {
     fontFamily: "Cairo_400Regular",
     fontSize: 12,
     color: colors.light.mutedForeground,
-    textAlign: "center",
-  },
-  verifiedCard: {
-    backgroundColor: colors.light.goldLight,
-    borderRadius: 14,
-    padding: 16,
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.light.gold,
-  },
-  verifiedText: { flex: 1, gap: 4 },
-  verifiedTitle: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 15,
-    color: colors.light.navy,
     textAlign: "right",
-  },
-  verifiedSub: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: colors.light.mutedForeground,
-    textAlign: "right",
-    lineHeight: 20,
-  },
-  verifiedIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "rgba(232,160,32,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  menu: {
-    backgroundColor: colors.light.card,
-    borderRadius: 16,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: colors.light.border,
-  },
-  menuItem: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    gap: 12,
-  },
-  menuItemBorder: { borderBottomWidth: 1, borderBottomColor: colors.light.border },
-  menuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: colors.light.goldLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  menuLabel: {
-    flex: 1,
-    fontFamily: "Cairo_500Medium",
-    fontSize: 15,
-    color: colors.light.foreground,
-    textAlign: "right",
-  },
-  logoutBtn: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    backgroundColor: "#FEE2E2",
-    borderRadius: 14,
-    paddingVertical: 16,
-  },
-  logoutText: { fontFamily: "Cairo_600SemiBold", fontSize: 16, color: "#991B1B" },
-  footer: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: colors.light.mutedForeground,
-    textAlign: "center",
-  },
-  modal: { flex: 1, backgroundColor: colors.light.background },
-  modalHeader: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.light.border,
-  },
-  modalTitle: {
-    flex: 1,
-    fontFamily: "Cairo_700Bold",
-    fontSize: 18,
-    color: colors.light.foreground,
-    textAlign: "center",
-  },
-  saveBtn: { fontFamily: "Cairo_700Bold", fontSize: 16, color: colors.light.gold },
-  field: { gap: 8 },
-  fieldLabel: {
-    fontFamily: "Cairo_600SemiBold",
-    fontSize: 14,
-    color: colors.light.foreground,
-    textAlign: "right",
+    lineHeight: 18,
   },
   fieldInput: {
     backgroundColor: colors.light.card,

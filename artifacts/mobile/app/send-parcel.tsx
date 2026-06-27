@@ -16,28 +16,34 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import colors from "@/constants/colors";
 import { GovernorateSelector } from "@/components/GovernorateSelector";
-import { useApp } from "@/context/AppContext";
+import {
+  ParcelSize, PickupLocation,
+  PARCEL_SIZE_LABELS,
+  useApp,
+} from "@/context/AppContext";
 
-const PRICE_PER_KG = 300;
+const PARCEL_SIZES: { key: ParcelSize; icon: string; desc: string }[] = [
+  { key: "documents", icon: "file-text", desc: "رسائل، أوراق رسمية، وثائق" },
+  { key: "small_carton", icon: "package", desc: "كرتون صغير حتى 5 كغ" },
+  { key: "large_carton", icon: "box", desc: "كرتون كبير أو أكثر من 5 كغ" },
+];
 
 export default function SendParcelScreen() {
   const insets = useSafeAreaInsets();
-  const { addShipment } = useApp();
+  const { addShipment, currentUser } = useApp();
 
   const [step, setStep] = useState(1);
-  const [from, setFrom] = useState("");
+  const [pickupLocation, setPickupLocation] = useState<PickupLocation | null>(null);
+  const [pickupAddress, setPickupAddress] = useState("");
   const [to, setTo] = useState("");
-  const [weight, setWeight] = useState("");
+  const [parcelSize, setParcelSize] = useState<ParcelSize | null>(null);
   const [description, setDescription] = useState("");
-  const [senderName, setSenderName] = useState("");
-  const [senderPhone, setSenderPhone] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
 
-  const canNext1 = !!from && !!to && from !== to;
-  const canNext2 = !!weight && parseFloat(weight) > 0 && !!description;
-  const canSubmit = !!senderName && !!senderPhone;
-
-  const calculatedPrice =
-    weight ? Math.round(parseFloat(weight) * PRICE_PER_KG) : 0;
+  const canNext1 = !!pickupLocation && !!to;
+  const canNext2 = !!parcelSize && !!description;
+  const canSubmit = !!recipientName.trim() && !!recipientPhone.trim() && recipientPhone.length >= 9;
 
   const handleSubmit = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -48,20 +54,26 @@ export default function SendParcelScreen() {
       id,
       trackingCode,
       type: "parcel",
-      from,
+      from: "أمانة العاصمة",
       to,
-      status: "pending",
+      status: "pending_driver",
       createdAt: new Date().toISOString().split("T")[0],
-      weight: parseFloat(weight),
+      customerId: currentUser?.id ?? "",
+      pickupLocation: pickupLocation!,
+      pickupAddress: pickupLocation === "manual" ? pickupAddress : "مكتب حدة - شارع حدة",
+      parcelSize: parcelSize!,
       cargoDescription: description,
-      price: calculatedPrice,
-      isVerifiedDriver: true,
+      recipientName: recipientName.trim(),
+      recipientPhone: recipientPhone.trim(),
       timeline: [
-        { status: "pending", label: "تم تسجيل الطرد", time: "الآن", completed: true, current: false },
-        { status: "confirmed", label: "تم الفحص والتغليف الأمني", time: "", completed: false, current: true },
-        { status: "in_transit", label: "قيد الشحن", time: "", completed: false, current: false },
-        { status: "arriving", label: "وصل لمنطقتك", time: "", completed: false, current: false },
-        { status: "delivered", label: "تم التسليم", time: "", completed: false, current: false },
+        { status: "pending_driver",  label: "تم تسجيل الطرد",               time: "الآن", completed: true,  current: false },
+        { status: "driver_accepted", label: "قبل مكتب حدة الطرد",            time: "",    completed: false, current: true  },
+        { status: "price_pending",   label: "إرسال التسعيرة",                time: "",    completed: false, current: false },
+        { status: "confirmed",       label: "تأكيد الطلب",                   time: "",    completed: false, current: false },
+        { status: "packed",          label: "تم التعبئة في المكتب",          time: "",    completed: false, current: false },
+        { status: "in_transit",      label: "بدأ الشحن",                     time: "",    completed: false, current: false },
+        { status: "arriving",        label: "تم الاستلام في مكتب الوكيل",   time: "",    completed: false, current: false },
+        { status: "delivered",       label: "تم التسليم للمستلم",            time: "",    completed: false, current: false },
       ],
     });
 
@@ -91,14 +103,10 @@ export default function SendParcelScreen() {
                 {step > s ? (
                   <Feather name="check" size={12} color="#fff" />
                 ) : (
-                  <Text style={[styles.stepNum, step === s && styles.stepNumActive]}>
-                    {s}
-                  </Text>
+                  <Text style={[styles.stepNum, step === s && styles.stepNumActive]}>{s}</Text>
                 )}
               </View>
-              {s < 3 && (
-                <View style={[styles.stepLine, step > s && styles.stepLineActive]} />
-              )}
+              {s < 3 && <View style={[styles.stepLine, step > s && styles.stepLineActive]} />}
             </React.Fragment>
           ))}
         </View>
@@ -109,67 +117,120 @@ export default function SendParcelScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {/* ── Step 1: موقع التسليم + المحافظة ── */}
           {step === 1 && (
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>من أين وإلى أين؟</Text>
-              <Text style={styles.stepSub}>نحدد خط الشحن المناسب لطردك</Text>
+              <Text style={styles.stepTitle}>موقع الاستلام والوجهة</Text>
+              <Text style={styles.stepSub}>حدد من أين نستلم طردك وأين يذهب</Text>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>محافظة الإرسال</Text>
-                <GovernorateSelector
-                  value={from}
-                  onChange={setFrom}
-                  placeholder="اختر محافظة الإرسال"
-                  excludeValue={to}
-                />
-              </View>
-
-              <View style={styles.swapRow}>
-                <View style={styles.swapLine} />
+                <Text style={styles.fieldLabel}>موقع التسليم لنا *</Text>
                 <TouchableOpacity
-                  style={styles.swapBtn}
-                  onPress={() => { const t = from; setFrom(to); setTo(t); }}
+                  style={[styles.optionCard, pickupLocation === "hada_office" && styles.optionCardActive]}
+                  onPress={() => { setPickupLocation("hada_office"); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                  activeOpacity={0.8}
                 >
-                  <Feather name="repeat" size={16} color={colors.light.navy} />
+                  <View style={styles.optionIcon}>
+                    <Feather name="map-pin" size={20} color={pickupLocation === "hada_office" ? "#fff" : colors.light.navy} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.optionTitle, pickupLocation === "hada_office" && styles.optionTitleActive]}>
+                      مكتب حدة
+                    </Text>
+                    <Text style={[styles.optionDesc, pickupLocation === "hada_office" && { color: "rgba(255,255,255,0.75)" }]}>
+                      تحضر بنفسك لمكتبنا في شارع حدة
+                    </Text>
+                  </View>
+                  {pickupLocation === "hada_office" && (
+                    <Feather name="check-circle" size={18} color="#fff" />
+                  )}
                 </TouchableOpacity>
-                <View style={styles.swapLine} />
+
+                <TouchableOpacity
+                  style={[styles.optionCard, pickupLocation === "manual" && styles.optionCardActive]}
+                  onPress={() => { setPickupLocation("manual"); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.optionIcon}>
+                    <Feather name="home" size={20} color={pickupLocation === "manual" ? "#fff" : colors.light.navy} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.optionTitle, pickupLocation === "manual" && styles.optionTitleActive]}>
+                      تسليم يدوي (من الموقع)
+                    </Text>
+                    <Text style={[styles.optionDesc, pickupLocation === "manual" && { color: "rgba(255,255,255,0.75)" }]}>
+                      نرسل لك مندوباً لاستلام الطرد
+                    </Text>
+                  </View>
+                  {pickupLocation === "manual" && (
+                    <Feather name="check-circle" size={18} color="#fff" />
+                  )}
+                </TouchableOpacity>
               </View>
 
+              {pickupLocation === "manual" && (
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>عنوانك في صنعاء *</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="مثال: شارع حدة، برج الأمل، الدور الثالث"
+                    value={pickupAddress}
+                    onChangeText={setPickupAddress}
+                    textAlign="right"
+                    placeholderTextColor={colors.light.mutedForeground}
+                  />
+                </View>
+              )}
+
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>محافظة الاستلام</Text>
+                <Text style={styles.fieldLabel}>المحافظة المستهدفة *</Text>
                 <GovernorateSelector
                   value={to}
                   onChange={setTo}
                   placeholder="اختر محافظة الاستلام"
-                  excludeValue={from}
                 />
               </View>
             </View>
           )}
 
+          {/* ── Step 2: حجم الطرد + المحتوى ── */}
           {step === 2 && (
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>تفاصيل الطرد</Text>
-              <Text style={styles.stepSub}>ندرس وزن ومحتوى طردك لتحديد السعر</Text>
+              <Text style={styles.stepTitle}>حجم الطرد ومحتواه</Text>
+              <Text style={styles.stepSub}>يساعد الحجم في تحديد أفضل سعر لك</Text>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>الوزن التقريبي (كغ) *</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="مثال: 5"
-                  value={weight}
-                  onChangeText={setWeight}
-                  keyboardType="numeric"
-                  textAlign="right"
-                  placeholderTextColor={colors.light.mutedForeground}
-                />
+                <Text style={styles.fieldLabel}>حجم الطرد *</Text>
+                {PARCEL_SIZES.map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.optionCard, parcelSize === item.key && styles.optionCardActive]}
+                    onPress={() => { setParcelSize(item.key); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.optionIcon}>
+                      <Feather name={item.icon as any} size={20} color={parcelSize === item.key ? "#fff" : colors.light.navy} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.optionTitle, parcelSize === item.key && styles.optionTitleActive]}>
+                        {PARCEL_SIZE_LABELS[item.key]}
+                      </Text>
+                      <Text style={[styles.optionDesc, parcelSize === item.key && { color: "rgba(255,255,255,0.75)" }]}>
+                        {item.desc}
+                      </Text>
+                    </View>
+                    {parcelSize === item.key && (
+                      <Feather name="check-circle" size={18} color="#fff" />
+                    )}
+                  </TouchableOpacity>
+                ))}
               </View>
 
               <View style={styles.field}>
                 <Text style={styles.fieldLabel}>محتوى الطرد *</Text>
                 <TextInput
                   style={[styles.input, styles.textarea]}
-                  placeholder="مثال: ملابس وهدايا"
+                  placeholder="مثال: ملابس وأحذية، إلكترونيات، كتب..."
                   value={description}
                   onChangeText={setDescription}
                   multiline
@@ -180,84 +241,75 @@ export default function SendParcelScreen() {
                 />
               </View>
 
-              {weight && parseFloat(weight) > 0 && (
-                <View style={styles.pricePreview}>
-                  <View style={styles.priceRow}>
-                    <Text style={styles.priceAmount}>
-                      {calculatedPrice.toLocaleString()} ر.ي
-                    </Text>
-                    <Text style={styles.priceLabel}>السعر التقديري</Text>
-                  </View>
-                  <Text style={styles.priceSub}>
-                    {parseFloat(weight)} كغ × {PRICE_PER_KG} ر.ي
-                  </Text>
-                  <View style={styles.priceFeatures}>
-                    <View style={styles.feature}>
-                      <Feather name="shield" size={13} color={colors.light.success} />
-                      <Text style={styles.featureText}>تغليف أمني بلاصق واصِل</Text>
-                    </View>
-                    <View style={styles.feature}>
-                      <Feather name="check-circle" size={13} color={colors.light.success} />
-                      <Text style={styles.featureText}>ضمانة 100% على الطرد</Text>
-                    </View>
-                    <View style={styles.feature}>
-                      <Feather name="bell" size={13} color={colors.light.success} />
-                      <Text style={styles.featureText}>إشعارات تتبع فورية</Text>
-                    </View>
-                  </View>
-                </View>
-              )}
+              {/* Info box */}
+              <View style={styles.infoBox}>
+                <Feather name="shield" size={14} color={colors.light.gold} />
+                <Text style={styles.infoText}>
+                  جميع الطرود تُغلف بلاصق واصِل الأمني ومضمونة 100%
+                </Text>
+              </View>
             </View>
           )}
 
+          {/* ── Step 3: بيانات المستلم + ملخص ── */}
           {step === 3 && (
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>بيانات الراسل</Text>
-              <Text style={styles.stepSub}>نتواصل معك عند وصول الطرد</Text>
+              <Text style={styles.stepTitle}>بيانات المستلم</Text>
+              <Text style={styles.stepSub}>نتواصل مع المستلم عند وصول الطرد</Text>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>الاسم الكامل *</Text>
+                <Text style={styles.fieldLabel}>اسم المستلم الكامل *</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="اسمك الكامل"
-                  value={senderName}
-                  onChangeText={setSenderName}
+                  placeholder="اسم الشخص الذي سيستلم الطرد"
+                  value={recipientName}
+                  onChangeText={setRecipientName}
                   textAlign="right"
                   placeholderTextColor={colors.light.mutedForeground}
                 />
               </View>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>رقم الهاتف *</Text>
+                <Text style={styles.fieldLabel}>رقم جوال المستلم *</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="77xxxxxxx"
-                  value={senderPhone}
-                  onChangeText={setSenderPhone}
+                  value={recipientPhone}
+                  onChangeText={setRecipientPhone}
                   keyboardType="phone-pad"
                   textAlign="right"
                   placeholderTextColor={colors.light.mutedForeground}
                 />
               </View>
 
+              {/* ملخص الطلب */}
               <View style={styles.finalSummary}>
                 <Text style={styles.summaryTitle}>ملخص الطلب</Text>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryVal}>{from}</Text>
-                  <Text style={styles.summaryKey}>من</Text>
+                  <Text style={styles.summaryVal}>
+                    {pickupLocation === "hada_office" ? "مكتب حدة" : "تسليم يدوي"}
+                  </Text>
+                  <Text style={styles.summaryKey}>الاستلام</Text>
                 </View>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryVal}>{to}</Text>
-                  <Text style={styles.summaryKey}>إلى</Text>
+                  <Text style={styles.summaryKey}>الوجهة</Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryVal}>{weight} كغ</Text>
-                  <Text style={styles.summaryKey}>الوزن</Text>
+                  <Text style={styles.summaryVal}>{parcelSize ? PARCEL_SIZE_LABELS[parcelSize] : ""}</Text>
+                  <Text style={styles.summaryKey}>حجم الطرد</Text>
                 </View>
-                <View style={[styles.summaryRow, styles.priceRow]}>
-                  <Text style={styles.finalPrice}>{calculatedPrice.toLocaleString()} ر.ي</Text>
-                  <Text style={styles.summaryKey}>المبلغ الإجمالي</Text>
+                <View style={[styles.summaryRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+                  <Text style={styles.summaryVal}>{description}</Text>
+                  <Text style={styles.summaryKey}>المحتوى</Text>
                 </View>
+              </View>
+
+              <View style={styles.pendingNote}>
+                <Feather name="clock" size={13} color={colors.light.navy} />
+                <Text style={styles.pendingNoteText}>
+                  بعد إرسال الطلب، يراجعه مكتب حدة ويرسل لك التسعيرة. أنت توافق أو ترفض.
+                </Text>
               </View>
             </View>
           )}
@@ -292,9 +344,9 @@ export default function SendParcelScreen() {
             activeOpacity={0.8}
           >
             <Text style={styles.nextBtnText}>
-              {step === 3 ? "تأكيد الشحن ودفع " + calculatedPrice.toLocaleString() + " ر.ي" : "التالي"}
+              {step === 3 ? "إرسال الطلب وانتظار التسعيرة" : "التالي"}
             </Text>
-            <Feather name={step === 3 ? "check" : "arrow-left"} size={18} color="#fff" />
+            <Feather name={step === 3 ? "send" : "arrow-left"} size={18} color="#fff" />
           </TouchableOpacity>
         </View>
       </View>
@@ -333,10 +385,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.light.border,
   },
-  stepDotActive: {
-    backgroundColor: colors.light.navy,
-    borderColor: colors.light.navy,
-  },
+  stepDotActive: { backgroundColor: colors.light.navy, borderColor: colors.light.navy },
   stepNum: { fontFamily: "Cairo_700Bold", fontSize: 13, color: colors.light.mutedForeground },
   stepNumActive: { color: "#fff" },
   stepLine: { flex: 1, height: 2, backgroundColor: colors.light.border },
@@ -357,7 +406,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginTop: -8,
   },
-  field: { gap: 8 },
+  field: { gap: 10 },
   fieldLabel: {
     fontFamily: "Cairo_600SemiBold",
     fontSize: 14,
@@ -376,53 +425,59 @@ const styles = StyleSheet.create({
     color: colors.light.foreground,
   },
   textarea: { minHeight: 90, paddingTop: 12 },
-  swapRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginVertical: -4 },
-  swapLine: { flex: 1, height: 1, backgroundColor: colors.light.border },
-  swapBtn: {
+  optionCard: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.light.card,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.light.border,
+    padding: 14,
+  },
+  optionCardActive: {
+    backgroundColor: colors.light.navy,
+    borderColor: colors.light.navy,
+  },
+  optionIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 12,
     backgroundColor: colors.light.goldLight,
     alignItems: "center",
     justifyContent: "center",
+  },
+  optionTitle: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 14,
+    color: colors.light.foreground,
+    textAlign: "right",
+  },
+  optionTitleActive: { color: "#fff" },
+  optionDesc: {
+    fontFamily: "Cairo_400Regular",
+    fontSize: 12,
+    color: colors.light.mutedForeground,
+    textAlign: "right",
+    marginTop: 2,
+  },
+  infoBox: {
+    flexDirection: "row-reverse",
+    alignItems: "flex-start",
+    gap: 8,
+    backgroundColor: colors.light.goldLight,
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.light.gold,
   },
-  pricePreview: {
-    backgroundColor: colors.light.navy,
-    borderRadius: 16,
-    padding: 18,
-    gap: 10,
-  },
-  priceRow: {
-    flexDirection: "row-reverse",
-    alignItems: "baseline",
-    gap: 8,
-  },
-  priceLabel: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.7)",
-    textAlign: "right",
+  infoText: {
     flex: 1,
-  },
-  priceAmount: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 28,
-    color: colors.light.gold,
-  },
-  priceSub: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.5)",
-    textAlign: "right",
-  },
-  priceFeatures: { gap: 6 },
-  feature: { flexDirection: "row-reverse", alignItems: "center", gap: 7 },
-  featureText: {
     fontFamily: "Cairo_400Regular",
     fontSize: 13,
-    color: "rgba(255,255,255,0.85)",
+    color: colors.light.navy,
+    textAlign: "right",
+    lineHeight: 20,
   },
   finalSummary: {
     backgroundColor: colors.light.goldLight,
@@ -443,6 +498,9 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     justifyContent: "space-between",
     alignItems: "center",
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(232,160,32,0.3)",
   },
   summaryKey: {
     fontFamily: "Cairo_400Regular",
@@ -453,11 +511,24 @@ const styles = StyleSheet.create({
     fontFamily: "Cairo_600SemiBold",
     fontSize: 14,
     color: colors.light.foreground,
+    flex: 1,
+    textAlign: "right",
   },
-  finalPrice: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 20,
-    color: colors.light.navy,
+  pendingNote: {
+    flexDirection: "row-reverse",
+    alignItems: "flex-start",
+    gap: 8,
+    backgroundColor: colors.light.muted,
+    padding: 12,
+    borderRadius: 10,
+  },
+  pendingNoteText: {
+    flex: 1,
+    fontFamily: "Cairo_400Regular",
+    fontSize: 12,
+    color: colors.light.mutedForeground,
+    textAlign: "right",
+    lineHeight: 20,
   },
   bottomBar: {
     paddingHorizontal: 20,
@@ -476,9 +547,5 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   nextBtnDisabled: { opacity: 0.4 },
-  nextBtnText: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 16,
-    color: "#fff",
-  },
+  nextBtnText: { fontFamily: "Cairo_700Bold", fontSize: 16, color: "#fff" },
 });

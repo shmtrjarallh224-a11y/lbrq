@@ -4,6 +4,8 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import colors from "@/constants/colors";
 import { DriverBid } from "@/context/AppContext";
+
+// DriverBid is defined in AppContext
 import * as Haptics from "expo-haptics";
 
 const VEHICLE_LABELS: Record<string, string> = {

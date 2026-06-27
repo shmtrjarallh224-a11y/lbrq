@@ -9,14 +9,16 @@ interface StatusBadgeProps {
 }
 
 const STATUS_CONFIG: Record<ShipmentStatus, { label: string; bg: string; text: string }> = {
-  pending_driver:   { label: "بانتظار وكيل", bg: "#FEF3C7", text: "#92400E" },
-  driver_accepted:  { label: "قبل الوكيل", bg: "#EDE9FE", text: "#5B21B6" },
-  price_pending:    { label: "تسعيرة بانتظارك", bg: "#FEF9C3", text: "#713F12" },
-  confirmed:        { label: "تم التأكيد", bg: "#D1FAE5", text: "#065F46" },
-  in_transit:       { label: "في الطريق", bg: "#DBEAFE", text: "#1E40AF" },
-  arriving:         { label: "قيد الوصول", bg: "#FEF9C3", text: "#713F12" },
-  delivered:        { label: "تم التسليم", bg: "#D1FAE5", text: "#065F46" },
-  cancelled:        { label: "ملغى", bg: "#FEE2E2", text: "#991B1B" },
+  pending_driver:  { label: "بانتظار وكيل",           bg: "#FEF3C7", text: "#92400E" },
+  driver_accepted: { label: "قبل الوكيل",              bg: "#EDE9FE", text: "#5B21B6" },
+  price_pending:   { label: "تسعيرة بانتظارك",         bg: "#FEF9C3", text: "#713F12" },
+  confirmed:       { label: "تم التأكيد",              bg: "#D1FAE5", text: "#065F46" },
+  packed:          { label: "تم التعبئة 📦",           bg: "#DBEAFE", text: "#1E40AF" },
+  in_transit:      { label: "قيد الشحن 🚛",           bg: "#DBEAFE", text: "#1E40AF" },
+  approaching:     { label: "الديانة اقتربت ⚡",       bg: "#FDE68A", text: "#92400E" },
+  arriving:        { label: "قيد الوصول 🎯",           bg: "#FEF9C3", text: "#713F12" },
+  delivered:       { label: "تم التسليم ✓",            bg: "#D1FAE5", text: "#065F46" },
+  cancelled:       { label: "ملغى",                    bg: "#FEE2E2", text: "#991B1B" },
 };
 
 export function StatusBadge({ status, small }: StatusBadgeProps) {

@@ -19,7 +19,7 @@ import { OrderCard } from "@/components/OrderCard";
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { user: _u, currentUser, shipments, notifications, markNotificationRead, unreadCount } =
+  const { currentUser, shipments, notifications, markNotificationRead, unreadCount } =
     useApp();
   const [notifOpen, setNotifOpen] = useState(false);
 

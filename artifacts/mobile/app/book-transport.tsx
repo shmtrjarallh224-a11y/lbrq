@@ -16,8 +16,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import colors from "@/constants/colors";
 import { GovernorateSelector } from "@/components/GovernorateSelector";
-import { VehicleTypeSelector } from "@/components/VehicleTypeSelector";
-import { VehicleType, useApp } from "@/context/AppContext";
+import {
+  CargoType, VehicleBodyType,
+  CARGO_TYPE_LABELS,
+  useApp,
+} from "@/context/AppContext";
+
+const CARGO_TYPES: { key: CargoType; icon: string }[] = [
+  { key: "furniture",          icon: "home" },
+  { key: "commercial",         icon: "shopping-bag" },
+  { key: "building_materials", icon: "layers" },
+  { key: "other",              icon: "package" },
+];
 
 export default function BookTransportScreen() {
   const insets = useSafeAreaInsets();
@@ -25,14 +35,21 @@ export default function BookTransportScreen() {
 
   const [step, setStep] = useState(1);
   const [from, setFrom] = useState(currentUser?.governorate ?? "");
+  const [fromAddress, setFromAddress] = useState("");
   const [to, setTo] = useState("");
-  const [vehicleType, setVehicleType] = useState<VehicleType | null>(null);
-  const [cargo, setCargo] = useState("");
+  const [toCity, setToCity] = useState("");
+  const [cargoType, setCargoType] = useState<CargoType | null>(null);
+  const [vehicleBodyType, setVehicleBodyType] = useState<VehicleBodyType | null>(null);
   const [notes, setNotes] = useState("");
 
   const canNext1 = !!from && !!to && from !== to;
-  const canNext2 = !!vehicleType;
-  const canSubmit = !!cargo;
+  const canNext2 = !!cargoType && !!vehicleBodyType;
+  const canSubmit = true; // notes optional
+
+  const VEHICLE_BODY_TYPES: { key: VehicleBodyType; label: string; desc: string; icon: string }[] = [
+    { key: "open",   label: "ديانة مكشوفة",  desc: "مناسبة للمواد والأثاث والبضاعة الثقيلة", icon: "truck" },
+    { key: "closed", label: "ديانة مغلقة",   desc: "مناسبة للبضاعة الحساسة والمنزلية",       icon: "package" },
+  ];
 
   const handleSubmit = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -48,16 +65,20 @@ export default function BookTransportScreen() {
       status: "pending_driver",
       createdAt: new Date().toISOString().split("T")[0],
       customerId: currentUser?.id ?? "",
-      vehicleType: vehicleType!,
-      cargoDescription: cargo,
+      vehicleType: "pickup",
+      vehicleBodyType: vehicleBodyType!,
+      cargoType: cargoType!,
+      cargoDescription: CARGO_TYPE_LABELS[cargoType!] + (notes ? " — " + notes : ""),
+      pickupAddress: fromAddress || from,
       timeline: [
-        { status: "pending_driver", label: "تم استلام الطلب", time: "الآن", completed: true, current: false },
-        { status: "driver_accepted", label: "قبل الوكيل الطلب", time: "", completed: false, current: true },
-        { status: "price_pending", label: "تم إرسال التسعيرة", time: "", completed: false, current: false },
-        { status: "confirmed", label: "تم تأكيد الشحنة", time: "", completed: false, current: false },
-        { status: "in_transit", label: "قيد الشحن", time: "", completed: false, current: false },
-        { status: "arriving", label: "قيد الوصول", time: "", completed: false, current: false },
-        { status: "delivered", label: "تم التسليم", time: "", completed: false, current: false },
+        { status: "pending_driver",  label: "تم استلام الطلب",     time: "الآن", completed: true,  current: false },
+        { status: "driver_accepted", label: "قبل السائق الطلب",    time: "",     completed: false, current: true  },
+        { status: "price_pending",   label: "إرسال عرض السعر",     time: "",     completed: false, current: false },
+        { status: "confirmed",       label: "تأكيد الاتفاق",       time: "",     completed: false, current: false },
+        { status: "in_transit",      label: "تحركت الديانة",        time: "",     completed: false, current: false },
+        { status: "approaching",     label: "الديانة اقتربت",       time: "",     completed: false, current: false },
+        { status: "arriving",        label: "وصلت للوجهة",          time: "",     completed: false, current: false },
+        { status: "delivered",       label: "تم التسليم",           time: "",     completed: false, current: false },
       ],
     });
 
@@ -74,7 +95,7 @@ export default function BookTransportScreen() {
           <TouchableOpacity onPress={() => (step > 1 ? setStep(step - 1) : router.back())}>
             <Feather name="arrow-right" size={22} color={colors.light.foreground} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>نقلة كاملة</Text>
+          <Text style={styles.headerTitle}>حجز ديانة ونقليات</Text>
           <View style={{ width: 22 }} />
         </View>
 
@@ -99,47 +120,140 @@ export default function BookTransportScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
+          {/* ── Step 1: مكان التحميل والتسليم ── */}
           {step === 1 && (
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>من أين وإلى أين؟</Text>
-              <Text style={styles.stepSub}>حدد نقطة التحميل والتسليم</Text>
+              <Text style={styles.stepTitle}>مكان التحميل والوجهة</Text>
+              <Text style={styles.stepSub}>حدد عنوان التحميل في صنعاء والوجهة</Text>
+
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>مكان التحميل</Text>
-                <GovernorateSelector value={from} onChange={setFrom} placeholder="اختر محافظة التحميل" excludeValue={to} />
+                <Text style={styles.fieldLabel}>المحافظة الحالية</Text>
+                <GovernorateSelector
+                  value={from}
+                  onChange={setFrom}
+                  placeholder="اختر محافظة التحميل"
+                  excludeValue={to}
+                />
               </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>العنوان التفصيلي في صنعاء (اختياري)</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="مثال: شارع حدة، بجانب مسجد الفاروق"
+                  value={fromAddress}
+                  onChangeText={setFromAddress}
+                  textAlign="right"
+                  placeholderTextColor={colors.light.mutedForeground}
+                />
+              </View>
+
               <View style={styles.swapRow}>
                 <View style={styles.swapLine} />
-                <TouchableOpacity style={styles.swapBtn} onPress={() => { const t = from; setFrom(to); setTo(t); }}>
+                <TouchableOpacity
+                  style={styles.swapBtn}
+                  onPress={() => { const t = from; setFrom(to); setTo(t); }}
+                >
                   <Feather name="repeat" size={16} color={colors.light.navy} />
                 </TouchableOpacity>
                 <View style={styles.swapLine} />
               </View>
+
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>مكان التسليم</Text>
-                <GovernorateSelector value={to} onChange={setTo} placeholder="اختر محافظة التسليم" excludeValue={from} />
+                <Text style={styles.fieldLabel}>المحافظة المستهدفة *</Text>
+                <GovernorateSelector
+                  value={to}
+                  onChange={setTo}
+                  placeholder="اختر محافظة الوجهة"
+                  excludeValue={from}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>المدينة / الحي في الوجهة (اختياري)</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="مثال: مديرية المنصورة، عدن"
+                  value={toCity}
+                  onChangeText={setToCity}
+                  textAlign="right"
+                  placeholderTextColor={colors.light.mutedForeground}
+                />
               </View>
             </View>
           )}
 
+          {/* ── Step 2: نوع الحمولة والديانة ── */}
           {step === 2 && (
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>نوع المركبة</Text>
-              <Text style={styles.stepSub}>اختر المركبة المناسبة لحمولتك</Text>
-              <VehicleTypeSelector value={vehicleType} onChange={setVehicleType} />
+              <Text style={styles.stepTitle}>نوع الحمولة والمركبة</Text>
+              <Text style={styles.stepSub}>يساعد السائق على تقديم سعر دقيق</Text>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>نوع الحمولة *</Text>
+                <View style={styles.grid2}>
+                  {CARGO_TYPES.map((item) => (
+                    <TouchableOpacity
+                      key={item.key}
+                      style={[styles.gridCard, cargoType === item.key && styles.gridCardActive]}
+                      onPress={() => { setCargoType(item.key); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                      activeOpacity={0.8}
+                    >
+                      <Feather
+                        name={item.icon as any}
+                        size={24}
+                        color={cargoType === item.key ? "#fff" : colors.light.navy}
+                      />
+                      <Text style={[styles.gridCardText, cargoType === item.key && styles.gridCardTextActive]}>
+                        {CARGO_TYPE_LABELS[item.key]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>نوع الديانة *</Text>
+                {VEHICLE_BODY_TYPES.map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.optionCard, vehicleBodyType === item.key && styles.optionCardActive]}
+                    onPress={() => { setVehicleBodyType(item.key); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.optionIcon}>
+                      <Feather name={item.icon as any} size={20} color={vehicleBodyType === item.key ? "#fff" : colors.light.navy} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.optionTitle, vehicleBodyType === item.key && styles.optionTitleActive]}>
+                        {item.label}
+                      </Text>
+                      <Text style={[styles.optionDesc, vehicleBodyType === item.key && { color: "rgba(255,255,255,0.75)" }]}>
+                        {item.desc}
+                      </Text>
+                    </View>
+                    {vehicleBodyType === item.key && (
+                      <Feather name="check-circle" size={18} color="#fff" />
+                    )}
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           )}
 
+          {/* ── Step 3: ملاحظات + ملخص ── */}
           {step === 3 && (
             <View style={styles.stepContent}>
-              <Text style={styles.stepTitle}>تفاصيل البضاعة</Text>
-              <Text style={styles.stepSub}>وصف البضاعة يساعد الوكلاء على تقديم أسعار دقيقة</Text>
+              <Text style={styles.stepTitle}>ملاحظات إضافية</Text>
+              <Text style={styles.stepSub}>أي تفاصيل تساعد السائق على التسعير الدقيق</Text>
+
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>وصف البضاعة *</Text>
+                <Text style={styles.fieldLabel}>ملاحظات (اختياري)</Text>
                 <TextInput
                   style={[styles.input, styles.textarea]}
-                  placeholder="مثال: حديد للبناء - 15 طن"
-                  value={cargo}
-                  onChangeText={setCargo}
+                  placeholder="مثال: الكمية، الوزن التقريبي، أي متطلبات خاصة..."
+                  value={notes}
+                  onChangeText={setNotes}
                   multiline
                   numberOfLines={3}
                   textAlign="right"
@@ -147,38 +261,33 @@ export default function BookTransportScreen() {
                   textAlignVertical="top"
                 />
               </View>
-              <View style={styles.field}>
-                <Text style={styles.fieldLabel}>ملاحظات (اختياري)</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="أي ملاحظات إضافية..."
-                  value={notes}
-                  onChangeText={setNotes}
-                  textAlign="right"
-                  placeholderTextColor={colors.light.mutedForeground}
-                />
-              </View>
+
               <View style={styles.summary}>
-                <Text style={styles.summaryTitle}>ملخص الطلب</Text>
+                <Text style={styles.summaryTitle}>ملخص طلبك</Text>
                 <View style={styles.summaryRow}>
                   <Text style={styles.summaryVal}>{from}</Text>
-                  <Text style={styles.summaryKey}>التحميل</Text>
+                  <Text style={styles.summaryKey}>مكان التحميل</Text>
                 </View>
                 <View style={styles.summaryRow}>
-                  <Text style={styles.summaryVal}>{to}</Text>
-                  <Text style={styles.summaryKey}>التسليم</Text>
+                  <Text style={styles.summaryVal}>{to}{toCity ? ` — ${toCity}` : ""}</Text>
+                  <Text style={styles.summaryKey}>الوجهة</Text>
+                </View>
+                <View style={styles.summaryRow}>
+                  <Text style={styles.summaryVal}>{cargoType ? CARGO_TYPE_LABELS[cargoType] : ""}</Text>
+                  <Text style={styles.summaryKey}>الحمولة</Text>
                 </View>
                 <View style={[styles.summaryRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
                   <Text style={styles.summaryVal}>
-                    {vehicleType === "trailer" ? "قاطرة" : vehicleType === "large_truck" ? "شاحنة كبيرة" : vehicleType === "medium_truck" ? "شاحنة متوسطة" : "ديانة"}
+                    {vehicleBodyType === "open" ? "مكشوفة" : "مغلقة"}
                   </Text>
-                  <Text style={styles.summaryKey}>المركبة</Text>
+                  <Text style={styles.summaryKey}>نوع الديانة</Text>
                 </View>
               </View>
+
               <View style={styles.flowNote}>
-                <Feather name="info" size={13} color={colors.light.mutedForeground} />
+                <Feather name="zap" size={13} color={colors.light.gold} />
                 <Text style={styles.flowNoteText}>
-                  بعد إرسال الطلب، يوافق الوكيل القريب منك ويرسل لك التسعيرة. أنت من يوافق أو يرفض.
+                  بعد إرسال الطلب، يتنافس السائقون على تقديم أفضل سعر. أنت من يختار.
                 </Text>
               </View>
             </View>
@@ -189,17 +298,17 @@ export default function BookTransportScreen() {
           <TouchableOpacity
             style={[
               styles.nextBtn,
-              ((step === 1 && !canNext1) || (step === 2 && !canNext2) || (step === 3 && !canSubmit)) && styles.nextBtnDisabled,
+              ((step === 1 && !canNext1) || (step === 2 && !canNext2)) && styles.nextBtnDisabled,
             ]}
             onPress={() => {
               if (step === 3) handleSubmit();
               else { setStep(step + 1); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }
             }}
-            disabled={(step === 1 && !canNext1) || (step === 2 && !canNext2) || (step === 3 && !canSubmit)}
+            disabled={(step === 1 && !canNext1) || (step === 2 && !canNext2)}
             activeOpacity={0.8}
           >
             <Text style={styles.nextBtnText}>
-              {step === 3 ? "إرسال الطلب وانتظار الوكيل" : "التالي"}
+              {step === 3 ? "طلب عروض الأسعار 🚛" : "التالي"}
             </Text>
             <Feather name={step === 3 ? "send" : "arrow-left"} size={18} color="#fff" />
           </TouchableOpacity>
@@ -224,20 +333,56 @@ const styles = StyleSheet.create({
   stepContent: { gap: 16 },
   stepTitle: { fontFamily: "Cairo_700Bold", fontSize: 22, color: colors.light.foreground, textAlign: "right" },
   stepSub: { fontFamily: "Cairo_400Regular", fontSize: 14, color: colors.light.mutedForeground, textAlign: "right", lineHeight: 22, marginTop: -8 },
-  field: { gap: 8 },
+  field: { gap: 10 },
   fieldLabel: { fontFamily: "Cairo_600SemiBold", fontSize: 14, color: colors.light.foreground, textAlign: "right" },
   input: { backgroundColor: colors.light.card, borderRadius: colors.radius, borderWidth: 1, borderColor: colors.light.border, paddingHorizontal: 14, paddingVertical: 12, fontFamily: "Cairo_400Regular", fontSize: 15, color: colors.light.foreground },
   textarea: { minHeight: 90, paddingTop: 12 },
   swapRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, marginVertical: -4 },
   swapLine: { flex: 1, height: 1, backgroundColor: colors.light.border },
   swapBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.light.goldLight, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.light.gold },
+  grid2: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 },
+  gridCard: {
+    width: "47%",
+    backgroundColor: colors.light.card,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.light.border,
+    padding: 14,
+    alignItems: "center",
+    gap: 8,
+  },
+  gridCardActive: { backgroundColor: colors.light.navy, borderColor: colors.light.navy },
+  gridCardText: { fontFamily: "Cairo_600SemiBold", fontSize: 12, color: colors.light.foreground, textAlign: "center" },
+  gridCardTextActive: { color: "#fff" },
+  optionCard: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.light.card,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.light.border,
+    padding: 14,
+  },
+  optionCardActive: { backgroundColor: colors.light.navy, borderColor: colors.light.navy },
+  optionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.light.goldLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  optionTitle: { fontFamily: "Cairo_700Bold", fontSize: 14, color: colors.light.foreground, textAlign: "right" },
+  optionTitleActive: { color: "#fff" },
+  optionDesc: { fontFamily: "Cairo_400Regular", fontSize: 12, color: colors.light.mutedForeground, textAlign: "right", marginTop: 2 },
   summary: { backgroundColor: colors.light.goldLight, borderRadius: 14, padding: 16, gap: 10, borderWidth: 1, borderColor: colors.light.gold },
   summaryTitle: { fontFamily: "Cairo_700Bold", fontSize: 15, color: colors.light.navy, textAlign: "right", marginBottom: 4 },
-  summaryRow: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: colors.light.gold },
+  summaryRow: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: "rgba(232,160,32,0.3)" },
   summaryKey: { fontFamily: "Cairo_400Regular", fontSize: 13, color: colors.light.mutedForeground },
-  summaryVal: { fontFamily: "Cairo_600SemiBold", fontSize: 14, color: colors.light.foreground },
-  flowNote: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8, backgroundColor: colors.light.muted, padding: 12, borderRadius: 10 },
-  flowNoteText: { flex: 1, fontFamily: "Cairo_400Regular", fontSize: 12, color: colors.light.mutedForeground, textAlign: "right", lineHeight: 20 },
+  summaryVal: { fontFamily: "Cairo_600SemiBold", fontSize: 14, color: colors.light.foreground, flex: 1, textAlign: "right" },
+  flowNote: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8, backgroundColor: colors.light.goldLight, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.light.gold },
+  flowNoteText: { flex: 1, fontFamily: "Cairo_400Regular", fontSize: 12, color: colors.light.navy, textAlign: "right", lineHeight: 20 },
   bottomBar: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.light.background, borderTopWidth: 1, borderTopColor: colors.light.border },
   nextBtn: { backgroundColor: colors.light.navy, borderRadius: 14, paddingVertical: 16, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 },
   nextBtnDisabled: { opacity: 0.4 },
