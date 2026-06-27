@@ -17,18 +17,67 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import colors from "@/constants/colors";
 import { useApp } from "@/context/AppContext";
 
-// ── تحويل الرقم إلى وصف عربي مختصر ──────────────────────────────────────────
-function priceSubtitle(n: number): string {
+// ── تحويل الرقم إلى كلمات عربية ──────────────────────────────────────────────
+function numberToArabicWords(n: number): string {
   if (!n || n <= 0 || isNaN(n)) return "ريال يمني";
+
+  const _ones = [
+    "", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة",
+    "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر",
+    "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر",
+  ];
+  const _tens = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+  const _hundreds = ["", "مئة", "مئتان", "ثلاثمئة", "أربعمئة", "خمسمئة", "ستمئة", "سبعمئة", "ثمانمئة", "تسعمئة"];
+
+  function below100(x: number): string {
+    if (x === 0) return "";
+    if (x < 20) return _ones[x];
+    const t = Math.floor(x / 10), o = x % 10;
+    return o > 0 ? _ones[o] + " و" + _tens[t] : _tens[t];
+  }
+
+  function below1000(x: number): string {
+    if (x === 0) return "";
+    const h = Math.floor(x / 100), rem = x % 100;
+    const hStr = _hundreds[h] ?? "";
+    const rStr = below100(rem);
+    if (!hStr) return rStr;
+    if (!rStr) return hStr;
+    return hStr + " و" + rStr;
+  }
+
+  function below1M(x: number): string {
+    if (x === 0) return "";
+    const k = Math.floor(x / 1000), rem = x % 1000;
+    let kStr = "";
+    if (k === 1) kStr = "ألف";
+    else if (k === 2) kStr = "ألفان";
+    else if (k <= 10) kStr = _ones[k] + " آلاف";
+    else kStr = below1000(k) + " ألفاً";
+    const rStr = below1000(rem);
+    if (!rStr) return kStr;
+    return kStr + " و" + rStr;
+  }
+
+  let result = "";
   if (n >= 1_000_000) {
-    const m = n / 1_000_000;
-    return `${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1)} مليون ريال يمني`;
+    const m = Math.floor(n / 1_000_000), rem = n % 1_000_000;
+    let mStr = "";
+    if (m === 1) mStr = "مليون";
+    else if (m === 2) mStr = "مليونان";
+    else if (m <= 10) mStr = _ones[m] + " ملايين";
+    else mStr = below1000(m) + " مليون";
+    result = mStr + (rem > 0 ? " و" + below1M(rem) : "");
+  } else if (n >= 1000) {
+    result = below1M(n);
+  } else {
+    result = below1000(n);
   }
-  if (n >= 1000) {
-    const k = n / 1000;
-    return `${k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)} ألف ريال يمني`;
-  }
-  return `${n.toLocaleString()} ريال يمني`;
+
+  return result + " ريال يمني";
+}
+function priceSubtitle(n: number): string {
+  return numberToArabicWords(n);
 }
 
 export default function SetPriceScreen() {
