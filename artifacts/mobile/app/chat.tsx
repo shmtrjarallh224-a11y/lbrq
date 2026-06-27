@@ -49,7 +49,7 @@ export default function ChatScreen() {
       orderId: orderId!,
       senderId: currentUser.id,
       senderName: currentUser.name,
-      senderType: currentUser.type,
+      senderType: (currentUser.type === "driver" ? "driver" : "customer") as "customer" | "driver",
       text: text.trim(),
     });
     setText("");
@@ -69,7 +69,7 @@ export default function ChatScreen() {
         orderId: orderId!,
         senderId: currentUser.id,
         senderName: currentUser.name,
-        senderType: currentUser.type,
+        senderType: (currentUser.type === "driver" ? "driver" : "customer") as "customer" | "driver",
         imageUri: result.assets[0].uri,
       });
       setTimeout(() => flatRef.current?.scrollToEnd({ animated: true }), 200);

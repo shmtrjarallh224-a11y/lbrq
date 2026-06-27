@@ -23,16 +23,20 @@ export default function DriverBidsScreen() {
   const shipment = shipments.find((s) => s.id === id);
   const topPadding = Platform.OS === "web" ? 67 : insets.top;
 
-  if (!shipment || !shipment.bids) {
+  if (!shipment || !shipment.bids || shipment.bids.length === 0) {
     return (
       <View style={[styles.container, { paddingTop: topPadding }]}>
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()}>
             <Feather name="arrow-right" size={22} color={colors.light.foreground} />
           </TouchableOpacity>
+          <Text style={styles.headerTitle}>عروض الأسعار</Text>
+          <View style={{ width: 22 }} />
         </View>
         <View style={styles.notFound}>
-          <Text style={styles.notFoundText}>لا توجد عروض حالياً</Text>
+          <Feather name="clock" size={48} color={colors.light.border} />
+          <Text style={styles.notFoundText}>لا توجد عروض بعد</Text>
+          <Text style={styles.notFoundSub}>ستصلك إشعار فور وصول عرض من الوكلاء</Text>
         </View>
       </View>
     );
@@ -40,8 +44,13 @@ export default function DriverBidsScreen() {
 
   const handleAccept = (bidId: string) => {
     acceptBid(id!, bidId);
-    router.back();
+    // Navigate to payment screen after accepting bid
+    router.replace({ pathname: "/payment", params: { id } });
   };
+
+  // Sort bids by price ascending (cheapest first)
+  const sortedBids = [...shipment.bids].sort((a, b) => a.price - b.price);
+  const cheapestId = sortedBids[0]?.id;
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
@@ -50,7 +59,7 @@ export default function DriverBidsScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Feather name="arrow-right" size={22} color={colors.light.foreground} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>عروض السائقين</Text>
+        <Text style={styles.headerTitle}>عروض الأسعار</Text>
         <View style={{ width: 22 }} />
       </View>
 
@@ -66,24 +75,43 @@ export default function DriverBidsScreen() {
         </View>
       </View>
 
+      {/* Contact hidden notice */}
+      <View style={styles.hiddenNotice}>
+        <Feather name="eye-off" size={14} color="#92400E" />
+        <Text style={styles.hiddenText}>
+          بيانات التواصل مخفية — ستظهر بعد اختيار العرض وإتمام الدفع
+        </Text>
+      </View>
+
       <View style={styles.notice}>
         <Feather name="info" size={14} color={colors.light.gold} />
         <Text style={styles.noticeText}>
-          جميع السائقين موثقون بضمانات كاملة. اختر العرض المناسب لك
+          جميع الوكلاء موثقون بضمانات كاملة. اختر العرض الأنسب — الأرخص مميز بـ ⭐
         </Text>
       </View>
 
       <FlatList
-        data={shipment.bids}
+        data={sortedBids}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <BidCard bid={item} onAccept={() => handleAccept(item.id)} />
+          <View>
+            {item.id === cheapestId && (
+              <View style={styles.cheapestLabel}>
+                <Text style={styles.cheapestText}>⭐ الأقل سعراً</Text>
+              </View>
+            )}
+            <BidCard
+              bid={item}
+              onAccept={() => handleAccept(item.id)}
+              isCheapest={item.id === cheapestId}
+            />
+          </View>
         )}
         contentContainerStyle={[
           styles.list,
           { paddingBottom: insets.bottom + 40 },
         ]}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
         showsVerticalScrollIndicator={false}
       />
     </View>
@@ -109,7 +137,7 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     paddingHorizontal: 20,
-    marginBottom: 12,
+    marginBottom: 10,
     gap: 10,
   },
   routeInfo: { flex: 1 },
@@ -127,10 +155,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.light.gold,
   },
-  countText: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 13,
-    color: colors.light.navy,
+  countText: { fontFamily: "Cairo_700Bold", fontSize: 13, color: colors.light.navy },
+  hiddenNotice: {
+    flexDirection: "row-reverse",
+    alignItems: "flex-start",
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 10,
+    backgroundColor: "#FEF3C7",
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#F59E0B",
+  },
+  hiddenText: {
+    flex: 1,
+    fontFamily: "Cairo_400Regular",
+    fontSize: 12,
+    color: "#92400E",
+    textAlign: "right",
+    lineHeight: 18,
   },
   notice: {
     flexDirection: "row-reverse",
@@ -152,18 +196,17 @@ const styles = StyleSheet.create({
     textAlign: "right",
     lineHeight: 20,
   },
-  list: {
-    paddingHorizontal: 20,
-    paddingTop: 4,
+  list: { paddingHorizontal: 20, paddingTop: 4 },
+  cheapestLabel: {
+    backgroundColor: "#D1FAE5",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignSelf: "flex-end",
+    marginBottom: 6,
   },
-  notFound: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  notFoundText: {
-    fontFamily: "Cairo_600SemiBold",
-    fontSize: 16,
-    color: colors.light.mutedForeground,
-  },
+  cheapestText: { fontFamily: "Cairo_700Bold", fontSize: 12, color: "#065F46" },
+  notFound: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, paddingHorizontal: 30 },
+  notFoundText: { fontFamily: "Cairo_600SemiBold", fontSize: 18, color: colors.light.foreground },
+  notFoundSub: { fontFamily: "Cairo_400Regular", fontSize: 14, color: colors.light.mutedForeground, textAlign: "center", lineHeight: 22 },
 });

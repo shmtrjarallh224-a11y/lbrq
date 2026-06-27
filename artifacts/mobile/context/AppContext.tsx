@@ -13,25 +13,49 @@ export type ShipmentStatus =
   | "pending_driver"
   | "driver_accepted"
   | "price_pending"
+  | "payment_pending"   // في انتظار الدفع
   | "confirmed"
-  | "packed"        // طرود: تم التعبئة في مكتب حدة
-  | "in_transit"    // طرود: بدء الشحن | ديانات: تحركت
-  | "approaching"   // ديانات: اقتربت
-  | "arriving"      // طرود: تم الاستلام في المكتب | ديانات: وصلت
+  | "packed"            // طرود: تم التعبئة في مكتب البرق
+  | "in_transit"        // طرود: بدء الشحن | ديانات: تحركت
+  | "approaching"       // ديانات: اقترب السائق
+  | "arriving"          // طرود: تم الاستلام في المكتب | ديانات: وصل السائق
+  | "loaded"            // ديانات: تم التحميل
+  | "on_the_way"        // ديانات: في الطريق
+  | "destination_reached" // ديانات: تم الوصول للوجهة
   | "delivered"
   | "cancelled";
 
 export type ShipmentType = "transport" | "parcel";
 export type VehicleType = "trailer" | "large_truck" | "medium_truck" | "pickup";
-export type ParcelSize = "documents" | "small_carton" | "large_carton";
+export type ParcelSize = "documents" | "small_carton" | "medium_carton" | "large_carton" | "goods";
 export type PickupLocation = "hada_office" | "manual";
 export type CargoType = "furniture" | "commercial" | "building_materials" | "other";
 export type VehicleBodyType = "open" | "closed";
+export type PaymentMethod =
+  | "jawali"
+  | "flooss"
+  | "mobile_money"
+  | "m_floos"
+  | "one_cash"
+  | "cash_app"
+  | "banki_lite";
 
 export const PARCEL_SIZE_LABELS: Record<ParcelSize, string> = {
   documents: "وثائق / رسائل",
   small_carton: "كرتون صغير",
+  medium_carton: "كرتون متوسط",
   large_carton: "كرتون كبير",
+  goods: "بضائع",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  jawali: "جوالي",
+  flooss: "فلوسك",
+  mobile_money: "موبايل موني",
+  m_floos: "جيب",
+  one_cash: "ون كاش",
+  cash_app: "كاش",
+  banki_lite: "بنكي لايت",
 };
 
 export const CARGO_TYPE_LABELS: Record<CargoType, string> = {
@@ -72,11 +96,13 @@ export interface Shipment {
   cargoDescription?: string;
   weight?: number;
   price?: number;
+  commission?: number;
+  netAmount?: number;
   priceQuote?: PriceQuote;
+  paymentMethod?: PaymentMethod;
   isVerifiedDriver?: boolean;
   timeline: TimelineEvent[];
   bids?: DriverBid[];
-  // New fields
   parcelSize?: ParcelSize;
   pickupLocation?: PickupLocation;
   pickupAddress?: string;
@@ -121,7 +147,7 @@ export interface Notification {
 
 export interface AuthUser {
   id: string;
-  type: "customer" | "driver";
+  type: "customer" | "driver" | "agent" | "employee";
   name: string;
   phone: string;
   email: string;
@@ -145,13 +171,17 @@ export const VEHICLE_LABELS: Record<VehicleType, string> = {
 };
 
 export const STATUS_NOTIFICATION_LABELS: Partial<Record<ShipmentStatus, string>> = {
-  driver_accepted: "قبل الوكيل طلبك ✓",
+  driver_accepted: "الوكيل قبل طلبك ✓",
   price_pending: "💰 وصلتك تسعيرة جديدة",
-  confirmed: "🎉 تم تأكيد شحنتك",
+  payment_pending: "💳 في انتظار إتمام الدفع",
+  confirmed: "🎉 تم تأكيد شحنتك وإتمام الدفع",
   packed: "📦 تم تعبئة طردك وجاهز للشحن",
-  in_transit: "🚛 بشرى سارة! شحنتك أصبحت (قيد الشحن) الآن",
-  approaching: "⚡ بشرى سارة! الديانة أصبحت (اقتربت) الآن",
-  arriving: "🎯 بشرى سارة! شحنتك أصبحت (قيد الوصول) الآن",
+  in_transit: "🚛 بشرى سارة! شحنتك قيد الشحن الآن",
+  approaching: "⚡ السائق اقترب منك",
+  arriving: "🎯 السائق وصل لموقع التحميل",
+  loaded: "📦 تم التحميل — الديانة في الطريق",
+  on_the_way: "🚛 الديانة في الطريق إليك",
+  destination_reached: "📍 بشرى سارة! الديانة وصلت للوجهة",
   delivered: "✅ تم تسليم شحنتك بنجاح",
 };
 
@@ -162,24 +192,29 @@ const buildTimeline = (
   const steps =
     type === "transport"
       ? [
-          { s: "pending_driver", label: "تم استلام الطلب" },
-          { s: "driver_accepted", label: "قبل الوكيل الطلب" },
-          { s: "price_pending", label: "تم إرسال التسعيرة" },
-          { s: "confirmed", label: "تم تأكيد الشحنة" },
-          { s: "in_transit", label: "تحركت الديانة" },
-          { s: "approaching", label: "الديانة اقتربت" },
-          { s: "arriving", label: "وصلت للوجهة" },
-          { s: "delivered", label: "تم التسليم" },
+          { s: "pending_driver",       label: "تم استلام الطلب" },
+          { s: "driver_accepted",      label: "قبل الوكيل الطلب" },
+          { s: "price_pending",        label: "تم إرسال التسعيرة" },
+          { s: "payment_pending",      label: "في انتظار الدفع" },
+          { s: "confirmed",            label: "تم تأكيد الحجز" },
+          { s: "in_transit",           label: "تحركت الديانة" },
+          { s: "approaching",          label: "السائق اقترب" },
+          { s: "arriving",             label: "وصل السائق للتحميل" },
+          { s: "loaded",               label: "تم التحميل" },
+          { s: "on_the_way",           label: "في الطريق للوجهة" },
+          { s: "destination_reached",  label: "وصلت للوجهة" },
+          { s: "delivered",            label: "تم التسليم" },
         ]
       : [
-          { s: "pending_driver", label: "تم تسجيل الطرد" },
-          { s: "driver_accepted", label: "قبل مكتب حدة الطرد" },
-          { s: "price_pending", label: "تم إرسال التسعيرة" },
-          { s: "confirmed", label: "تم تأكيد الطلب" },
-          { s: "packed", label: "تم التعبئة في المكتب" },
-          { s: "in_transit", label: "بدأ الشحن" },
-          { s: "arriving", label: "تم الاستلام في مكتب الوكيل" },
-          { s: "delivered", label: "تم التسليم للمستلم" },
+          { s: "pending_driver",  label: "تم تسجيل الطرد" },
+          { s: "driver_accepted", label: "قبل مكتب البرق الطرد" },
+          { s: "price_pending",   label: "تم إرسال التسعيرة" },
+          { s: "payment_pending", label: "في انتظار الدفع" },
+          { s: "confirmed",       label: "تم تأكيد الطلب" },
+          { s: "packed",          label: "تم التعبئة في المكتب" },
+          { s: "in_transit",      label: "بدأ الشحن" },
+          { s: "arriving",        label: "تم الاستلام في مكتب الوكيل" },
+          { s: "delivered",       label: "تم التسليم للمستلم" },
         ];
 
   const order = steps.map((s) => s.s);
@@ -243,8 +278,12 @@ const SEED_SHIPMENTS: Shipment[] = [
     recipientName: "عبدالله أحمد",
     recipientPhone: "777999111",
     cargoDescription: "ملابس وأغراض شخصية",
+    weight: 4,
     price: 3500,
+    commission: 200,
+    netAmount: 3300,
     isVerifiedDriver: true,
+    paymentMethod: "jawali",
     priceQuote: {
       amount: 3500,
       estimatedDays: 2,
@@ -266,6 +305,45 @@ const SEED_SHIPMENTS: Shipment[] = [
     vehicleBodyType: "open",
     cargoType: "building_materials",
     cargoDescription: "حديد ومواد بناء",
+    weight: 1200,
+    bids: [
+      {
+        id: "bid-1",
+        driverId: "d1",
+        driverName: "سالم القحطاني",
+        region: "أمانة العاصمة",
+        vehicleType: "pickup",
+        price: 45000,
+        estimatedHours: 18,
+        rating: 4.9,
+        tripsCount: 210,
+        verified: true,
+      },
+      {
+        id: "bid-2",
+        driverId: "d2",
+        driverName: "عبدالله الزبيدي",
+        region: "أمانة العاصمة",
+        vehicleType: "large_truck",
+        price: 40000,
+        estimatedHours: 20,
+        rating: 4.6,
+        tripsCount: 88,
+        verified: true,
+      },
+      {
+        id: "bid-3",
+        driverId: "d3",
+        driverName: "فيصل المقطري",
+        region: "أمانة العاصمة",
+        vehicleType: "medium_truck",
+        price: 48000,
+        estimatedHours: 16,
+        rating: 5.0,
+        tripsCount: 315,
+        verified: true,
+      },
+    ],
     timeline: buildTimeline("transport", "pending_driver"),
   },
   {
@@ -277,12 +355,19 @@ const SEED_SHIPMENTS: Shipment[] = [
     status: "delivered",
     createdAt: "2024-01-10",
     customerId: "customer-demo-1",
+    driverId: "driver-demo-1",
+    driverName: "محمد حسين الحمدي",
+    driverPhone: "777654321",
     parcelSize: "documents",
     pickupLocation: "hada_office",
     recipientName: "خالد محمد",
     recipientPhone: "773123456",
     cargoDescription: "وثائق ومستندات",
+    weight: 1,
     price: 1800,
+    commission: 150,
+    netAmount: 1650,
+    paymentMethod: "flooss",
     isVerifiedDriver: true,
     timeline: buildTimeline("parcel", "delivered").map((e) => ({
       ...e,
@@ -291,12 +376,37 @@ const SEED_SHIPMENTS: Shipment[] = [
       time: "منذ يومين",
     })),
   },
+  {
+    id: "s4",
+    trackingCode: "BR-2024-00156",
+    type: "parcel",
+    from: "أمانة العاصمة",
+    to: "إب",
+    status: "price_pending",
+    createdAt: "2024-01-17",
+    customerId: "customer-demo-1",
+    driverId: "driver-demo-1",
+    driverName: "محمد حسين الحمدي",
+    parcelSize: "medium_carton",
+    pickupLocation: "hada_office",
+    recipientName: "يوسف عبدالرحمن",
+    recipientPhone: "775123456",
+    cargoDescription: "أجهزة إلكترونية",
+    weight: 8,
+    priceQuote: {
+      amount: 4500,
+      estimatedDays: 1,
+      note: "شحن سريع ليوم واحد",
+      quotedAt: "2024-01-17",
+    },
+    isVerifiedDriver: true,
+    timeline: buildTimeline("parcel", "price_pending"),
+  },
 ];
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 
 interface AppContextType {
-  // Auth
   currentUser: AuthUser | null;
   allUsers: AuthUser[];
   login: (phone: string, password: string) => Promise<AuthUser | null>;
@@ -304,22 +414,20 @@ interface AppContextType {
   logout: () => void;
   updateCurrentUser: (data: Partial<AuthUser>) => void;
 
-  // Orders
   shipments: Shipment[];
   addShipment: (shipment: Shipment) => void;
   driverAcceptOrder: (shipmentId: string) => void;
   driverSetPrice: (shipmentId: string, quote: PriceQuote) => void;
   customerAcceptPrice: (shipmentId: string) => void;
+  customerPayment: (shipmentId: string, method: PaymentMethod) => void;
   customerRejectPrice: (shipmentId: string) => void;
   cancelShipment: (shipmentId: string) => void;
   driverUpdateStatus: (shipmentId: string, newStatus: ShipmentStatus) => void;
   acceptBid: (shipmentId: string, bidId: string) => void;
 
-  // Chat
   chatMessages: Record<string, ChatMessage[]>;
   sendMessage: (msg: Omit<ChatMessage, "id" | "timestamp">) => void;
 
-  // Notifications
   notifications: Notification[];
   markNotificationRead: (id: string) => void;
   unreadCount: number;
@@ -327,12 +435,11 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | null>(null);
 
+const COMMISSION_RATE = 0.065; // 6.5% عمولة التطبيق
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
-  const [allUsers, setAllUsers] = useState<AuthUser[]>([
-    DEMO_CUSTOMER,
-    DEMO_DRIVER,
-  ]);
+  const [allUsers, setAllUsers] = useState<AuthUser[]>([DEMO_CUSTOMER, DEMO_DRIVER]);
   const [shipments, setShipments] = useState<Shipment[]>(SEED_SHIPMENTS);
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -341,11 +448,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const load = async () => {
       const [userStr, usersStr, shipmentsStr, chatsStr, notifsStr] =
         await Promise.all([
-          AsyncStorage.getItem("wasil_current_user"),
-          AsyncStorage.getItem("wasil_all_users"),
-          AsyncStorage.getItem("wasil_shipments"),
-          AsyncStorage.getItem("wasil_chats"),
-          AsyncStorage.getItem("wasil_notifications"),
+          AsyncStorage.getItem("albarq_current_user"),
+          AsyncStorage.getItem("albarq_all_users"),
+          AsyncStorage.getItem("albarq_shipments"),
+          AsyncStorage.getItem("albarq_chats"),
+          AsyncStorage.getItem("albarq_notifications"),
         ]);
       if (userStr) setCurrentUser(JSON.parse(userStr));
       if (usersStr) setAllUsers(JSON.parse(usersStr));
@@ -366,7 +473,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           createdAt: new Date().toISOString(),
         };
         const updated = [n, ...prev];
-        AsyncStorage.setItem("wasil_notifications", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_notifications", JSON.stringify(updated));
         return updated;
       });
     },
@@ -378,7 +485,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const u = allUsers.find((u) => u.phone === phone);
       if (!u) return null;
       setCurrentUser(u);
-      await AsyncStorage.setItem("wasil_current_user", JSON.stringify(u));
+      await AsyncStorage.setItem("albarq_current_user", JSON.stringify(u));
       return u;
     },
     [allUsers]
@@ -401,8 +508,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAllUsers(updatedUsers);
       setCurrentUser(newUser);
       await Promise.all([
-        AsyncStorage.setItem("wasil_all_users", JSON.stringify(updatedUsers)),
-        AsyncStorage.setItem("wasil_current_user", JSON.stringify(newUser)),
+        AsyncStorage.setItem("albarq_all_users", JSON.stringify(updatedUsers)),
+        AsyncStorage.setItem("albarq_current_user", JSON.stringify(newUser)),
       ]);
       return newUser;
     },
@@ -411,22 +518,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     setCurrentUser(null);
-    AsyncStorage.removeItem("wasil_current_user");
+    AsyncStorage.removeItem("albarq_current_user");
   }, []);
 
   const updateCurrentUser = useCallback((data: Partial<AuthUser>) => {
     setCurrentUser((prev) => {
       if (!prev) return prev;
-      // Name is locked — never allow name changes via updateCurrentUser
       const safeData = { ...data };
       delete safeData.name;
       const updated = { ...prev, ...safeData };
       setAllUsers((users) => {
         const u = users.map((u) => (u.id === prev.id ? updated : u));
-        AsyncStorage.setItem("wasil_all_users", JSON.stringify(u));
+        AsyncStorage.setItem("albarq_all_users", JSON.stringify(u));
         return u;
       });
-      AsyncStorage.setItem("wasil_current_user", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_current_user", JSON.stringify(updated));
       return updated;
     });
   }, []);
@@ -434,7 +540,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addShipment = useCallback((shipment: Shipment) => {
     setShipments((prev) => {
       const updated = [shipment, ...prev];
-      AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
       return updated;
     });
   }, []);
@@ -455,13 +561,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             timeline: buildTimeline(s.type, "driver_accepted"),
           };
         });
-        AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
         return updated;
       });
       addNotification({
         orderId: shipmentId,
         title: "الوكيل قبل طلبك ✓",
-        body: `وكيل مُوثَّق قبل طلبك وسيُرسل لك التسعيرة قريباً`,
+        body: "وكيل مُوثَّق قبل طلبك وسيُرسل لك التسعيرة قريباً",
       });
     },
     [currentUser, addNotification]
@@ -479,7 +585,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             timeline: buildTimeline(s.type, "price_pending"),
           };
         });
-        AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
         return updated;
       });
       const s = shipments.find((s) => s.id === shipmentId);
@@ -492,21 +598,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [shipments, addNotification]
   );
 
+  // العميل يقبل السعر → ينتقل لشاشة الدفع
   const customerAcceptPrice = useCallback((shipmentId: string) => {
     setShipments((prev) => {
       const updated = prev.map((s) => {
         if (s.id !== shipmentId) return s;
         return {
           ...s,
-          status: "confirmed" as ShipmentStatus,
-          price: s.priceQuote?.amount,
-          timeline: buildTimeline(s.type, "confirmed"),
+          status: "payment_pending" as ShipmentStatus,
+          timeline: buildTimeline(s.type, "payment_pending"),
         };
       });
-      AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
       return updated;
     });
   }, []);
+
+  // العميل يكمل الدفع → يصبح مؤكداً
+  const customerPayment = useCallback((shipmentId: string, method: PaymentMethod) => {
+    setShipments((prev) => {
+      const updated = prev.map((s) => {
+        if (s.id !== shipmentId) return s;
+        const price = s.priceQuote?.amount ?? s.price ?? 0;
+        const commission = Math.round(price * COMMISSION_RATE);
+        const netAmount = price - commission;
+        return {
+          ...s,
+          status: "confirmed" as ShipmentStatus,
+          price,
+          commission,
+          netAmount,
+          paymentMethod: method,
+          timeline: buildTimeline(s.type, "confirmed"),
+        };
+      });
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+      return updated;
+    });
+    const s = shipments.find((s) => s.id === shipmentId);
+    addNotification({
+      orderId: shipmentId,
+      title: "🎉 تم الدفع وتأكيد شحنتك",
+      body: `شحنتك ${s?.trackingCode} مؤكدة. يمكنك الآن التواصل مع الوكيل`,
+    });
+  }, [shipments, addNotification]);
 
   const customerRejectPrice = useCallback((shipmentId: string) => {
     setShipments((prev) => {
@@ -522,7 +657,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           timeline: buildTimeline(s.type, "pending_driver"),
         };
       });
-      AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
       return updated;
     });
   }, []);
@@ -532,7 +667,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const updated = prev.map((s) =>
         s.id === shipmentId ? { ...s, status: "cancelled" as ShipmentStatus } : s
       );
-      AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
       return updated;
     });
   }, []);
@@ -546,22 +681,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (!bid) return s;
           return {
             ...s,
-            status: "confirmed" as ShipmentStatus,
+            status: "payment_pending" as ShipmentStatus,
             driverId: bid.driverId,
             driverName: bid.driverName,
             isVerifiedDriver: bid.verified,
-            price: bid.price,
-            timeline: buildTimeline(s.type, "confirmed"),
+            priceQuote: {
+              amount: bid.price,
+              estimatedDays: Math.ceil(bid.estimatedHours / 24),
+              note: `${bid.estimatedHours} ساعة متوقعة`,
+              quotedAt: new Date().toISOString(),
+            },
+            timeline: buildTimeline(s.type, "payment_pending"),
           };
         });
-        AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
         return updated;
       });
     },
     []
   );
 
-  // One-tap status update by driver (تحركت / اقتربت / وصلت / تم التعبئة / بدء الشحن / تم الاستلام)
   const driverUpdateStatus = useCallback(
     (shipmentId: string, newStatus: ShipmentStatus) => {
       setShipments((prev) => {
@@ -570,10 +709,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const newTimeline = buildTimeline(s.type, newStatus);
           return { ...s, status: newStatus, timeline: newTimeline };
         });
-        AsyncStorage.setItem("wasil_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
         return updated;
       });
-      // Auto-notify customer
       const s = shipments.find((s) => s.id === shipmentId);
       const notifTitle = STATUS_NOTIFICATION_LABELS[newStatus];
       if (notifTitle && s) {
@@ -597,7 +735,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           timestamp: new Date().toISOString(),
         };
         const updated = { ...prev, [msg.orderId]: [...msgs, newMsg] };
-        AsyncStorage.setItem("wasil_chats", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_chats", JSON.stringify(updated));
         return updated;
       });
     },
@@ -607,7 +745,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => {
       const updated = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
-      AsyncStorage.setItem("wasil_notifications", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_notifications", JSON.stringify(updated));
       return updated;
     });
   }, []);
@@ -628,6 +766,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         driverAcceptOrder,
         driverSetPrice,
         customerAcceptPrice,
+        customerPayment,
         customerRejectPrice,
         cancelShipment,
         driverUpdateStatus,

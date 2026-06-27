@@ -18,9 +18,10 @@ const VEHICLE_LABELS: Record<string, string> = {
 interface BidCardProps {
   bid: DriverBid;
   onAccept: () => void;
+  isCheapest?: boolean;
 }
 
-export function BidCard({ bid, onAccept }: BidCardProps) {
+export function BidCard({ bid, onAccept, isCheapest }: BidCardProps) {
   const handleAccept = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onAccept();

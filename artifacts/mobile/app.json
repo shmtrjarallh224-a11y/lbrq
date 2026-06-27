@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "واصِل",
+    "name": "البرق",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.wasil.app"
+      "bundleIdentifier": "com.albarq.app"
     },
     "android": {
       "adaptiveIcon": {

@@ -17,7 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import colors from "@/constants/colors";
 import { GovernorateSelector } from "@/components/GovernorateSelector";
 import {
-  CargoType, VehicleBodyType,
+  CargoType,
+  VehicleBodyType,
   CARGO_TYPE_LABELS,
   useApp,
 } from "@/context/AppContext";
@@ -27,6 +28,11 @@ const CARGO_TYPES: { key: CargoType; icon: string }[] = [
   { key: "commercial",         icon: "shopping-bag" },
   { key: "building_materials", icon: "layers" },
   { key: "other",              icon: "package" },
+];
+
+const VEHICLE_BODY_TYPES: { key: VehicleBodyType; label: string; desc: string; icon: string }[] = [
+  { key: "open",   label: "ديانة مكشوفة",  desc: "مناسبة للمواد والأثاث والبضاعة الثقيلة", icon: "truck" },
+  { key: "closed", label: "ديانة مغلقة",   desc: "مناسبة للبضاعة الحساسة والأجهزة",       icon: "package" },
 ];
 
 export default function BookTransportScreen() {
@@ -40,16 +46,11 @@ export default function BookTransportScreen() {
   const [toCity, setToCity] = useState("");
   const [cargoType, setCargoType] = useState<CargoType | null>(null);
   const [vehicleBodyType, setVehicleBodyType] = useState<VehicleBodyType | null>(null);
+  const [weight, setWeight] = useState("");
   const [notes, setNotes] = useState("");
 
   const canNext1 = !!from && !!to && from !== to;
   const canNext2 = !!cargoType && !!vehicleBodyType;
-  const canSubmit = true; // notes optional
-
-  const VEHICLE_BODY_TYPES: { key: VehicleBodyType; label: string; desc: string; icon: string }[] = [
-    { key: "open",   label: "ديانة مكشوفة",  desc: "مناسبة للمواد والأثاث والبضاعة الثقيلة", icon: "truck" },
-    { key: "closed", label: "ديانة مغلقة",   desc: "مناسبة للبضاعة الحساسة والمنزلية",       icon: "package" },
-  ];
 
   const handleSubmit = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -69,16 +70,22 @@ export default function BookTransportScreen() {
       vehicleBodyType: vehicleBodyType!,
       cargoType: cargoType!,
       cargoDescription: CARGO_TYPE_LABELS[cargoType!] + (notes ? " — " + notes : ""),
+      weight: weight ? parseFloat(weight) : undefined,
       pickupAddress: fromAddress || from,
+      bids: [],
       timeline: [
-        { status: "pending_driver",  label: "تم استلام الطلب",     time: "الآن", completed: true,  current: false },
-        { status: "driver_accepted", label: "قبل السائق الطلب",    time: "",     completed: false, current: true  },
-        { status: "price_pending",   label: "إرسال عرض السعر",     time: "",     completed: false, current: false },
-        { status: "confirmed",       label: "تأكيد الاتفاق",       time: "",     completed: false, current: false },
-        { status: "in_transit",      label: "تحركت الديانة",        time: "",     completed: false, current: false },
-        { status: "approaching",     label: "الديانة اقتربت",       time: "",     completed: false, current: false },
-        { status: "arriving",        label: "وصلت للوجهة",          time: "",     completed: false, current: false },
-        { status: "delivered",       label: "تم التسليم",           time: "",     completed: false, current: false },
+        { status: "pending_driver",       label: "تم استلام الطلب",       time: "الآن", completed: true,  current: false },
+        { status: "driver_accepted",      label: "قبل الوكيل الطلب",      time: "",     completed: false, current: true  },
+        { status: "price_pending",        label: "إرسال عرض السعر",        time: "",     completed: false, current: false },
+        { status: "payment_pending",      label: "في انتظار الدفع",        time: "",     completed: false, current: false },
+        { status: "confirmed",            label: "تأكيد الاتفاق",          time: "",     completed: false, current: false },
+        { status: "in_transit",           label: "تحركت الديانة",           time: "",     completed: false, current: false },
+        { status: "approaching",          label: "السائق اقترب",            time: "",     completed: false, current: false },
+        { status: "arriving",             label: "وصل السائق للتحميل",      time: "",     completed: false, current: false },
+        { status: "loaded",               label: "تم التحميل",              time: "",     completed: false, current: false },
+        { status: "on_the_way",           label: "في الطريق للوجهة",        time: "",     completed: false, current: false },
+        { status: "destination_reached",  label: "وصلت للوجهة",             time: "",     completed: false, current: false },
+        { status: "delivered",            label: "تم التسليم",              time: "",     completed: false, current: false },
       ],
     });
 
@@ -124,10 +131,10 @@ export default function BookTransportScreen() {
           {step === 1 && (
             <View style={styles.stepContent}>
               <Text style={styles.stepTitle}>مكان التحميل والوجهة</Text>
-              <Text style={styles.stepSub}>حدد عنوان التحميل في صنعاء والوجهة</Text>
+              <Text style={styles.stepSub}>حدد عنوان التحميل والوجهة النهائية</Text>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>المحافظة الحالية</Text>
+                <Text style={styles.fieldLabel}>محافظة التحميل *</Text>
                 <GovernorateSelector
                   value={from}
                   onChange={setFrom}
@@ -137,7 +144,7 @@ export default function BookTransportScreen() {
               </View>
 
               <View style={styles.field}>
-                <Text style={styles.fieldLabel}>العنوان التفصيلي في صنعاء (اختياري)</Text>
+                <Text style={styles.fieldLabel}>العنوان التفصيلي للتحميل (اختياري)</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="مثال: شارع حدة، بجانب مسجد الفاروق"
@@ -183,7 +190,7 @@ export default function BookTransportScreen() {
             </View>
           )}
 
-          {/* ── Step 2: نوع الحمولة والديانة ── */}
+          {/* ── Step 2: نوع الحمولة والديانة + الوزن ── */}
           {step === 2 && (
             <View style={styles.stepContent}>
               <Text style={styles.stepTitle}>نوع الحمولة والمركبة</Text>
@@ -210,6 +217,19 @@ export default function BookTransportScreen() {
                     </TouchableOpacity>
                   ))}
                 </View>
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>الوزن التقريبي للحمولة (كغ)</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="مثال: 500"
+                  value={weight}
+                  onChangeText={setWeight}
+                  keyboardType="decimal-pad"
+                  textAlign="right"
+                  placeholderTextColor={colors.light.mutedForeground}
+                />
               </View>
 
               <View style={styles.field}>
@@ -251,7 +271,7 @@ export default function BookTransportScreen() {
                 <Text style={styles.fieldLabel}>ملاحظات (اختياري)</Text>
                 <TextInput
                   style={[styles.input, styles.textarea]}
-                  placeholder="مثال: الكمية، الوزن التقريبي، أي متطلبات خاصة..."
+                  placeholder="مثال: الكمية، متطلبات خاصة، احتياج للتلفيف..."
                   value={notes}
                   onChangeText={setNotes}
                   multiline
@@ -276,6 +296,12 @@ export default function BookTransportScreen() {
                   <Text style={styles.summaryVal}>{cargoType ? CARGO_TYPE_LABELS[cargoType] : ""}</Text>
                   <Text style={styles.summaryKey}>الحمولة</Text>
                 </View>
+                {weight ? (
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryVal}>{weight} كغ</Text>
+                    <Text style={styles.summaryKey}>الوزن</Text>
+                  </View>
+                ) : null}
                 <View style={[styles.summaryRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
                   <Text style={styles.summaryVal}>
                     {vehicleBodyType === "open" ? "مكشوفة" : "مغلقة"}
@@ -287,7 +313,7 @@ export default function BookTransportScreen() {
               <View style={styles.flowNote}>
                 <Feather name="zap" size={13} color={colors.light.gold} />
                 <Text style={styles.flowNoteText}>
-                  بعد إرسال الطلب، يتنافس السائقون على تقديم أفضل سعر. أنت من يختار.
+                  بعد إرسال الطلب، يتنافس السائقون والوكلاء على تقديم أفضل سعر. أنت من يختار، ثم تدفع إلكترونياً.
                 </Text>
               </View>
             </View>
@@ -341,38 +367,13 @@ const styles = StyleSheet.create({
   swapLine: { flex: 1, height: 1, backgroundColor: colors.light.border },
   swapBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.light.goldLight, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.light.gold },
   grid2: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 10 },
-  gridCard: {
-    width: "47%",
-    backgroundColor: colors.light.card,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.light.border,
-    padding: 14,
-    alignItems: "center",
-    gap: 8,
-  },
+  gridCard: { width: "47%", backgroundColor: colors.light.card, borderRadius: 14, borderWidth: 1.5, borderColor: colors.light.border, padding: 14, alignItems: "center", gap: 8 },
   gridCardActive: { backgroundColor: colors.light.navy, borderColor: colors.light.navy },
   gridCardText: { fontFamily: "Cairo_600SemiBold", fontSize: 12, color: colors.light.foreground, textAlign: "center" },
   gridCardTextActive: { color: "#fff" },
-  optionCard: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: colors.light.card,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.light.border,
-    padding: 14,
-  },
+  optionCard: { flexDirection: "row-reverse", alignItems: "center", gap: 12, backgroundColor: colors.light.card, borderRadius: 14, borderWidth: 1.5, borderColor: colors.light.border, padding: 14 },
   optionCardActive: { backgroundColor: colors.light.navy, borderColor: colors.light.navy },
-  optionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: colors.light.goldLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  optionIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.light.goldLight, alignItems: "center", justifyContent: "center" },
   optionTitle: { fontFamily: "Cairo_700Bold", fontSize: 14, color: colors.light.foreground, textAlign: "right" },
   optionTitleActive: { color: "#fff" },
   optionDesc: { fontFamily: "Cairo_400Regular", fontSize: 12, color: colors.light.mutedForeground, textAlign: "right", marginTop: 2 },

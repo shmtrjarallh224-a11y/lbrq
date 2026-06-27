@@ -13,9 +13,26 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import colors from "@/constants/colors";
-import { VEHICLE_LABELS, useApp } from "@/context/AppContext";
+import {
+  PAYMENT_METHOD_LABELS,
+  VEHICLE_LABELS,
+  useApp,
+} from "@/context/AppContext";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TrackingTimeline } from "@/components/TrackingTimeline";
+
+// بيانات التواصل تظهر فقط بعد تأكيد الدفع
+const CONTACT_VISIBLE_STATUSES = [
+  "confirmed",
+  "packed",
+  "in_transit",
+  "approaching",
+  "arriving",
+  "loaded",
+  "on_the_way",
+  "destination_reached",
+  "delivered",
+];
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,18 +57,20 @@ export default function OrderDetailScreen() {
     );
   }
 
+  const contactVisible = CONTACT_VISIBLE_STATUSES.includes(shipment.status);
+
   const canChat =
     currentUser?.type === "customer" &&
     shipment.driverId &&
-    ["driver_accepted", "price_pending", "confirmed", "in_transit", "arriving"].includes(
-      shipment.status
-    );
+    contactVisible;
 
   const hasPriceOffer = shipment.status === "price_pending" && shipment.priceQuote;
+  const isPendingPayment = shipment.status === "payment_pending";
 
   const handleAcceptPrice = () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     customerAcceptPrice(id!);
+    router.push({ pathname: "/payment", params: { id } });
   };
 
   const handleRejectPrice = () => {
@@ -73,7 +92,27 @@ export default function OrderDetailScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 100 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Price Offer Banner (highest priority) */}
+        {/* ── Payment Pending Banner ── */}
+        {isPendingPayment && (
+          <TouchableOpacity
+            style={styles.paymentBanner}
+            onPress={() => router.push({ pathname: "/payment", params: { id } })}
+            activeOpacity={0.85}
+          >
+            <View style={styles.paymentBannerLeft}>
+              <Text style={styles.paymentBannerTitle}>💳 في انتظار إتمام الدفع</Text>
+              <Text style={styles.paymentBannerSub}>
+                المبلغ: {(shipment.priceQuote?.amount ?? 0).toLocaleString()} ر.ي
+              </Text>
+            </View>
+            <View style={styles.paymentBannerBtn}>
+              <Text style={styles.paymentBannerBtnText}>ادفع الآن</Text>
+              <Feather name="arrow-left" size={14} color="#fff" />
+            </View>
+          </TouchableOpacity>
+        )}
+
+        {/* ── Price Offer Banner ── */}
         {hasPriceOffer && (
           <View style={styles.priceOfferCard}>
             <View style={styles.priceOfferHeader}>
@@ -92,12 +131,19 @@ export default function OrderDetailScreen() {
               </View>
               <View style={styles.priceMetaItem}>
                 <Feather name="user" size={13} color={colors.light.mutedForeground} />
-                <Text style={styles.priceMetaText}>{shipment.driverName}</Text>
+                <Text style={styles.priceMetaText}>الاسم الأول فقط (مخفي قبل الاتفاق)</Text>
               </View>
             </View>
             {shipment.priceQuote!.note ? (
               <Text style={styles.priceNote}>{shipment.priceQuote!.note}</Text>
             ) : null}
+            {/* Contact hidden notice */}
+            <View style={styles.contactHiddenBar}>
+              <Feather name="eye-off" size={13} color="#92400E" />
+              <Text style={styles.contactHiddenText}>
+                رقم الهاتف والواتساب مخفيان حتى قبول السعر وإتمام الدفع
+              </Text>
+            </View>
             <View style={styles.priceActions}>
               <TouchableOpacity
                 style={styles.rejectBtn}
@@ -113,13 +159,13 @@ export default function OrderDetailScreen() {
                 activeOpacity={0.8}
               >
                 <Feather name="check" size={16} color="#fff" />
-                <Text style={styles.acceptText}>قبول والمتابعة</Text>
+                <Text style={styles.acceptText}>قبول والدفع</Text>
               </TouchableOpacity>
             </View>
           </View>
         )}
 
-        {/* Top Card */}
+        {/* ── Top Card ── */}
         <View style={styles.topCard}>
           <View style={styles.topRow}>
             <StatusBadge status={shipment.status} />
@@ -159,7 +205,7 @@ export default function OrderDetailScreen() {
           </View>
         </View>
 
-        {/* Details */}
+        {/* ── Details ── */}
         <View style={styles.detailsCard}>
           <Text style={styles.cardTitle}>تفاصيل الشحنة</Text>
           {shipment.vehicleType && (
@@ -168,10 +214,10 @@ export default function OrderDetailScreen() {
               <Text style={styles.detailKey}>المركبة</Text>
             </View>
           )}
-          {shipment.weight && (
+          {shipment.weight != null && (
             <View style={styles.detailRow}>
               <Text style={styles.detailVal}>{shipment.weight} كغ</Text>
-              <Text style={styles.detailKey}>الوزن</Text>
+              <Text style={styles.detailKey}>الوزن التقريبي</Text>
             </View>
           )}
           {shipment.cargoDescription && (
@@ -184,18 +230,34 @@ export default function OrderDetailScreen() {
             <Text style={styles.detailVal}>{shipment.createdAt}</Text>
             <Text style={styles.detailKey}>تاريخ الطلب</Text>
           </View>
-          {shipment.price && (
-            <View style={[styles.detailRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+          {shipment.price != null && (
+            <View style={styles.detailRow}>
               <Text style={styles.priceVal}>{shipment.price.toLocaleString()} ر.ي</Text>
-              <Text style={styles.detailKey}>السعر</Text>
+              <Text style={styles.detailKey}>السعر الإجمالي</Text>
+            </View>
+          )}
+          {shipment.commission != null && (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailVal}>{shipment.commission.toLocaleString()} ر.ي</Text>
+              <Text style={styles.detailKey}>عمولة البرق</Text>
+            </View>
+          )}
+          {shipment.paymentMethod && (
+            <View style={[styles.detailRow, { borderBottomWidth: 0, paddingBottom: 0 }]}>
+              <View style={styles.payMethodBadge}>
+                <Text style={styles.payMethodText}>
+                  ✓ {PAYMENT_METHOD_LABELS[shipment.paymentMethod]}
+                </Text>
+              </View>
+              <Text style={styles.detailKey}>طريقة الدفع</Text>
             </View>
           )}
         </View>
 
-        {/* Driver */}
+        {/* ── Driver / Agent ── */}
         {shipment.driverName && (
           <View style={styles.driverCard}>
-            <Text style={styles.cardTitle}>الوكيل</Text>
+            <Text style={styles.cardTitle}>الوكيل / السائق</Text>
             <View style={styles.driverRow}>
               <View style={styles.driverAvatar}>
                 <Feather name="user" size={22} color={colors.light.navy} />
@@ -207,13 +269,20 @@ export default function OrderDetailScreen() {
                   )}
                   <Text style={styles.driverName}>{shipment.driverName}</Text>
                 </View>
-                {shipment.driverPhone && (
-                  <Text style={styles.driverPhone}>{shipment.driverPhone}</Text>
+                {/* Phone — shown only after payment confirmed */}
+                {contactVisible && shipment.driverPhone ? (
+                  <Text style={styles.driverPhone}>📱 {shipment.driverPhone}</Text>
+                ) : (
+                  <View style={styles.hiddenPhone}>
+                    <Feather name="eye-off" size={11} color={colors.light.mutedForeground} />
+                    <Text style={styles.hiddenPhoneText}>
+                      يظهر الهاتف بعد إتمام الدفع
+                    </Text>
+                  </View>
                 )}
               </View>
             </View>
 
-            {/* Chat Button */}
             {canChat && (
               <TouchableOpacity
                 style={styles.chatBtn}
@@ -223,22 +292,37 @@ export default function OrderDetailScreen() {
                 activeOpacity={0.8}
               >
                 <Feather name="message-circle" size={18} color={colors.light.navy} />
-                <Text style={styles.chatBtnText}>تواصل مع الوكيل</Text>
+                <Text style={styles.chatBtnText}>دردشة داخلية مع الوكيل</Text>
               </TouchableOpacity>
             )}
           </View>
         )}
 
+        {/* Waiting for bids */}
+        {shipment.status === "pending_driver" && shipment.bids && shipment.bids.length > 0 && (
+          <TouchableOpacity
+            style={styles.bidsCard}
+            onPress={() => router.push({ pathname: "/driver-bids", params: { id: shipment.id } })}
+            activeOpacity={0.85}
+          >
+            <View style={styles.bidsLeft}>
+              <Text style={styles.bidsTitle}>🎯 وصلك {shipment.bids.length} عروض أسعار</Text>
+              <Text style={styles.bidsSub}>اضغط لمقارنة العروض واختر الأنسب</Text>
+            </View>
+            <Feather name="arrow-left" size={20} color={colors.light.navy} />
+          </TouchableOpacity>
+        )}
+
         {/* Waiting for driver */}
-        {shipment.status === "pending_driver" && (
+        {shipment.status === "pending_driver" && (!shipment.bids || shipment.bids.length === 0) && (
           <View style={styles.waitingCard}>
             <View style={styles.waitingIcon}>
               <Feather name="clock" size={24} color={colors.light.gold} />
             </View>
             <View style={styles.waitingText}>
-              <Text style={styles.waitingTitle}>بانتظار موافقة الوكيل</Text>
+              <Text style={styles.waitingTitle}>بانتظار عروض الوكلاء</Text>
               <Text style={styles.waitingSub}>
-                يتم إرسال طلبك للوكلاء في منطقتك. ستصلك إشعار فور موافقة أحدهم
+                يتم إرسال طلبك لجميع الوكلاء في منطقتك. ستصلك إشعار فور وصول عرض
               </Text>
             </View>
           </View>
@@ -270,6 +354,32 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   content: { paddingHorizontal: 20, gap: 14, paddingTop: 4 },
+
+  // Payment Pending Banner
+  paymentBanner: {
+    backgroundColor: "#10B981",
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  paymentBannerLeft: { flex: 1, gap: 2 },
+  paymentBannerTitle: { fontFamily: "Cairo_700Bold", fontSize: 15, color: "#fff", textAlign: "right" },
+  paymentBannerSub: { fontFamily: "Cairo_400Regular", fontSize: 13, color: "rgba(255,255,255,0.8)", textAlign: "right" },
+  paymentBannerBtn: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(255,255,255,0.25)",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  paymentBannerBtnText: { fontFamily: "Cairo_700Bold", fontSize: 13, color: "#fff" },
+
+  // Price Offer
   priceOfferCard: {
     backgroundColor: colors.light.navy,
     borderRadius: 18,
@@ -278,38 +388,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.light.gold,
   },
-  priceOfferHeader: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 8,
-  },
-  priceOfferTitle: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 16,
-    color: "#fff",
-    textAlign: "right",
-    flex: 1,
-  },
-  priceOfferAmount: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 34,
-    color: colors.light.gold,
-    textAlign: "right",
-  },
-  priceOfferMeta: {
-    flexDirection: "row-reverse",
-    gap: 16,
-  },
-  priceMetaItem: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: 5,
-  },
-  priceMetaText: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: "rgba(255,255,255,0.75)",
-  },
+  priceOfferHeader: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
+  priceOfferTitle: { fontFamily: "Cairo_700Bold", fontSize: 16, color: "#fff", textAlign: "right", flex: 1 },
+  priceOfferAmount: { fontFamily: "Cairo_700Bold", fontSize: 34, color: colors.light.gold, textAlign: "right" },
+  priceOfferMeta: { flexDirection: "row-reverse", gap: 16 },
+  priceMetaItem: { flexDirection: "row-reverse", alignItems: "center", gap: 5 },
+  priceMetaText: { fontFamily: "Cairo_400Regular", fontSize: 13, color: "rgba(255,255,255,0.75)" },
   priceNote: {
     fontFamily: "Cairo_400Regular",
     fontSize: 13,
@@ -320,11 +404,23 @@ const styles = StyleSheet.create({
     borderRightColor: colors.light.gold,
     paddingRight: 10,
   },
-  priceActions: {
+  contactHiddenBar: {
     flexDirection: "row-reverse",
-    gap: 10,
-    marginTop: 4,
+    alignItems: "flex-start",
+    gap: 6,
+    backgroundColor: "#FEF3C7",
+    borderRadius: 10,
+    padding: 10,
   },
+  contactHiddenText: {
+    flex: 1,
+    fontFamily: "Cairo_400Regular",
+    fontSize: 12,
+    color: "#92400E",
+    textAlign: "right",
+    lineHeight: 18,
+  },
+  priceActions: { flexDirection: "row-reverse", gap: 10, marginTop: 4 },
   rejectBtn: {
     flex: 1,
     flexDirection: "row-reverse",
@@ -342,11 +438,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: colors.light.gold,
+    backgroundColor: "#10B981",
     borderRadius: 12,
     paddingVertical: 13,
   },
   acceptText: { fontFamily: "Cairo_700Bold", fontSize: 15, color: "#fff" },
+
+  // Top card
   topCard: {
     backgroundColor: colors.light.card,
     borderRadius: 18,
@@ -359,11 +457,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
-  topRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
+  topRow: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" },
   typeTag: {
     flexDirection: "row-reverse",
     alignItems: "center",
@@ -374,56 +468,19 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   typeText: { fontFamily: "Cairo_500Medium", fontSize: 12, color: colors.light.mutedForeground },
-  trackingCode: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 20,
-    color: colors.light.foreground,
-    textAlign: "right",
-  },
-  routeBox: {
-    backgroundColor: colors.light.background,
-    borderRadius: 12,
-    padding: 14,
-    gap: 4,
-  },
+  trackingCode: { fontFamily: "Cairo_700Bold", fontSize: 20, color: colors.light.foreground, textAlign: "right" },
+  routeBox: { backgroundColor: colors.light.background, borderRadius: 12, padding: 14, gap: 4 },
   routePoint: { flexDirection: "row-reverse", alignItems: "center", gap: 12, paddingVertical: 4 },
   routeDot: { width: 12, height: 12, borderRadius: 6 },
   routeDetails: { flex: 1, gap: 1 },
-  routeRole: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 11,
-    color: colors.light.mutedForeground,
-    textAlign: "right",
-  },
-  routePlace: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 16,
-    color: colors.light.foreground,
-    textAlign: "right",
-  },
-  routeDividerWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingRight: 5,
-    gap: 4,
-    paddingVertical: 2,
-  },
+  routeRole: { fontFamily: "Cairo_400Regular", fontSize: 11, color: colors.light.mutedForeground, textAlign: "right" },
+  routePlace: { fontFamily: "Cairo_700Bold", fontSize: 16, color: colors.light.foreground, textAlign: "right" },
+  routeDividerWrap: { flexDirection: "row", alignItems: "center", paddingRight: 5, gap: 4, paddingVertical: 2 },
   routeLine: { width: 1, height: 10, backgroundColor: colors.light.border },
-  detailsCard: {
-    backgroundColor: colors.light.card,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-  },
-  cardTitle: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 16,
-    color: colors.light.foreground,
-    textAlign: "right",
-    marginBottom: 4,
-  },
+
+  // Details
+  detailsCard: { backgroundColor: colors.light.card, borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.light.border },
+  cardTitle: { fontFamily: "Cairo_700Bold", fontSize: 16, color: colors.light.foreground, textAlign: "right", marginBottom: 4 },
   detailRow: {
     flexDirection: "row-reverse",
     justifyContent: "space-between",
@@ -433,41 +490,21 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.light.border,
   },
   detailKey: { fontFamily: "Cairo_400Regular", fontSize: 13, color: colors.light.mutedForeground },
-  detailVal: {
-    fontFamily: "Cairo_500Medium",
-    fontSize: 14,
-    color: colors.light.foreground,
-    textAlign: "right",
-    flex: 1,
-    paddingRight: 12,
-  },
+  detailVal: { fontFamily: "Cairo_500Medium", fontSize: 14, color: colors.light.foreground, textAlign: "right", flex: 1, paddingRight: 12 },
   priceVal: { fontFamily: "Cairo_700Bold", fontSize: 20, color: colors.light.navy },
-  driverCard: {
-    backgroundColor: colors.light.card,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-  },
+  payMethodBadge: { backgroundColor: "#ECFDF5", borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: "#A7F3D0" },
+  payMethodText: { fontFamily: "Cairo_600SemiBold", fontSize: 13, color: "#065F46" },
+
+  // Driver
+  driverCard: { backgroundColor: colors.light.card, borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.light.border },
   driverRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
-  driverAvatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: colors.light.goldLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  driverAvatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.light.goldLight, alignItems: "center", justifyContent: "center" },
   driverInfo: { flex: 1, gap: 4 },
   driverNameRow: { flexDirection: "row-reverse", alignItems: "center", gap: 6 },
   driverName: { fontFamily: "Cairo_700Bold", fontSize: 15, color: colors.light.foreground },
-  driverPhone: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: colors.light.mutedForeground,
-    textAlign: "right",
-  },
+  driverPhone: { fontFamily: "Cairo_600SemiBold", fontSize: 13, color: colors.light.navy, textAlign: "right" },
+  hiddenPhone: { flexDirection: "row-reverse", alignItems: "center", gap: 5 },
+  hiddenPhoneText: { fontFamily: "Cairo_400Regular", fontSize: 12, color: colors.light.mutedForeground },
   chatBtn: {
     flexDirection: "row-reverse",
     alignItems: "center",
@@ -480,6 +517,21 @@ const styles = StyleSheet.create({
     borderColor: colors.light.gold,
   },
   chatBtnText: { fontFamily: "Cairo_700Bold", fontSize: 15, color: colors.light.navy },
+
+  // Bids
+  bidsCard: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.light.navy,
+    borderRadius: 14,
+    padding: 16,
+  },
+  bidsLeft: { flex: 1, gap: 3 },
+  bidsTitle: { fontFamily: "Cairo_700Bold", fontSize: 15, color: "#fff", textAlign: "right" },
+  bidsSub: { fontFamily: "Cairo_400Regular", fontSize: 12, color: "rgba(255,255,255,0.7)", textAlign: "right" },
+
+  // Waiting
   waitingCard: {
     flexDirection: "row-reverse",
     alignItems: "flex-start",
@@ -490,40 +542,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#F59E0B",
   },
-  waitingIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(232,160,32,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  waitingIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(232,160,32,0.15)", alignItems: "center", justifyContent: "center" },
   waitingText: { flex: 1, gap: 4 },
-  waitingTitle: {
-    fontFamily: "Cairo_700Bold",
-    fontSize: 15,
-    color: "#92400E",
-    textAlign: "right",
-  },
-  waitingSub: {
-    fontFamily: "Cairo_400Regular",
-    fontSize: 13,
-    color: "#92400E",
-    textAlign: "right",
-    lineHeight: 20,
-  },
-  timelineCard: {
-    backgroundColor: colors.light.card,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: colors.light.border,
-  },
+  waitingTitle: { fontFamily: "Cairo_700Bold", fontSize: 15, color: "#92400E", textAlign: "right" },
+  waitingSub: { fontFamily: "Cairo_400Regular", fontSize: 13, color: "#92400E", textAlign: "right", lineHeight: 20 },
+
+  // Timeline
+  timelineCard: { backgroundColor: colors.light.card, borderRadius: 16, padding: 16, gap: 12, borderWidth: 1, borderColor: colors.light.border },
   notFound: { flex: 1, alignItems: "center", justifyContent: "center" },
-  notFoundText: {
-    fontFamily: "Cairo_600SemiBold",
-    fontSize: 16,
-    color: colors.light.mutedForeground,
-  },
+  notFoundText: { fontFamily: "Cairo_600SemiBold", fontSize: 16, color: colors.light.mutedForeground },
 });
