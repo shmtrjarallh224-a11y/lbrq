@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import * as Haptics from "expo-haptics";
-import React, { useRef, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback, useEffect } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -36,14 +36,13 @@ interface MapPickerModalProps {
 }
 
 // ─── Leaflet + OpenStreetMap HTML ────────────────────────────────────────────
-const buildMapHtml = (lat: number, lng: number, zoom: number) => `
-<!DOCTYPE html>
+const buildMapHtml = (lat: number, lng: number, zoom: number) => `<!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""><\/script>
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
     html,body { height:100%; background:#e8eaed; font-family: Arial, sans-serif; }
@@ -129,7 +128,7 @@ const buildMapHtml = (lat: number, lng: number, zoom: number) => `
   <div id="search-wrap">
     <div id="search-box">
       <span style="color:#999;font-size:17px">🔍</span>
-      <input id="search-input" type="text" placeholder="ابحث عن موقع..."/>
+      <input id="search-input" type="text" placeholder="ابحث عن موقع في اليمن..."/>
       <button id="search-btn" onclick="clearSearch()">✕</button>
     </div>
     <div id="search-results"></div>
@@ -138,64 +137,72 @@ const buildMapHtml = (lat: number, lng: number, zoom: number) => `
   <div id="loading-pill">جارٍ تحديد العنوان...</div>
 
   <div id="addr-bar">
-    <div class="addr-main">اسحب الخريطة لتحديد الموقع الدقيق</div>
+    <div class="addr-main" id="addr-main-text">اسحب الخريطة لتحديد الموقع الدقيق</div>
     <div class="addr-sub" id="addr-coords">${lat.toFixed(5)}°N, ${lng.toFixed(5)}°E</div>
   </div>
 
   <script>
-    const DEFAULT = { lat: ${lat}, lng: ${lng} };
+    var DEFAULT = { lat: ${lat}, lng: ${lng} };
+    var map, revTimer, curLat, curLng, curData;
 
-    const map = L.map('map', {
-      center: [DEFAULT.lat, DEFAULT.lng],
-      zoom: ${zoom},
-      zoomControl: false,
-    });
+    function initMap() {
+      map = L.map('map', {
+        center: [DEFAULT.lat, DEFAULT.lng],
+        zoom: ${zoom},
+        zoomControl: false,
+      });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-    L.control.zoom({ position: 'topright' }).addTo(map);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+      L.control.zoom({ position: 'topright' }).addTo(map);
 
-    let revTimer = null;
-    let curLat = DEFAULT.lat;
-    let curLng = DEFAULT.lng;
-    let curData = null;
-    const crosshair = document.getElementById('crosshair');
-    const addrMain  = document.querySelector('.addr-main');
-    const addrCoords = document.getElementById('addr-coords');
-    const loading   = document.getElementById('loading-pill');
+      curLat = DEFAULT.lat;
+      curLng = DEFAULT.lng;
+      var crosshair = document.getElementById('crosshair');
+      var addrMain  = document.getElementById('addr-main-text');
+      var addrCoords = document.getElementById('addr-coords');
+      var loading   = document.getElementById('loading-pill');
 
-    map.on('movestart', () => { crosshair.classList.add('lifted'); });
-    map.on('moveend', () => {
-      crosshair.classList.remove('lifted');
-      const c = map.getCenter();
-      curLat = c.lat; curLng = c.lng;
-      addrCoords.textContent = c.lat.toFixed(5) + '°N, ' + c.lng.toFixed(5) + '°E';
-      clearTimeout(revTimer);
-      loading.style.display = 'block';
-      revTimer = setTimeout(() => reverseGeocode(curLat, curLng), 700);
-    });
+      map.on('movestart', function() { crosshair.classList.add('lifted'); });
+      map.on('moveend', function() {
+        crosshair.classList.remove('lifted');
+        var c = map.getCenter();
+        curLat = c.lat; curLng = c.lng;
+        addrCoords.textContent = c.lat.toFixed(5) + '°N, ' + c.lng.toFixed(5) + '°E';
+        clearTimeout(revTimer);
+        loading.style.display = 'block';
+        revTimer = setTimeout(function() { reverseGeocode(curLat, curLng); }, 800);
+      });
+
+      postToRN({ type: 'ready' });
+      setTimeout(function() { reverseGeocode(DEFAULT.lat, DEFAULT.lng); }, 500);
+    }
 
     function reverseGeocode(lat, lng) {
+      var loading = document.getElementById('loading-pill');
+      var addrMain = document.getElementById('addr-main-text');
       fetch('https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lng + '&format=json&accept-language=ar', {
         headers: { 'User-Agent': 'AlBarqApp/1.0' }
       })
-      .then(r => r.json())
-      .then(d => {
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
         loading.style.display = 'none';
-        const a = d.address || {};
-        const city = a.city || a.town || a.village || a.county || '';
-        const gov  = a.state || '';
-        const dist = a.suburb || a.neighbourhood || a.quarter || '';
-        const road = a.road || a.pedestrian || a.path || '';
-        const shortAddr = [road, dist, city].filter(Boolean).join('، ')
-                       || d.display_name.split(',').slice(0,3).join('،');
+        var a = d.address || {};
+        var city = a.city || a.town || a.village || a.county || '';
+        var gov  = a.state || '';
+        var dist = a.suburb || a.neighbourhood || a.quarter || '';
+        var road = a.road || a.pedestrian || a.path || '';
+        var shortAddr = [road, dist, city].filter(Boolean).join('، ')
+                     || (d.display_name ? d.display_name.split(',').slice(0,3).join('،') : '');
 
-        addrMain.textContent = shortAddr;
+        addrMain.textContent = shortAddr || (lat.toFixed(4) + '°N, ' + lng.toFixed(4) + '°E');
 
         curData = {
           type: 'location',
           lat: lat, lng: lng,
           displayName: d.display_name || '',
-          shortAddress: shortAddr,
+          shortAddress: shortAddr || (lat.toFixed(4) + '°N, ' + lng.toFixed(4) + '°E'),
           city: city,
           governorate: gov,
           district: dist,
@@ -203,13 +210,14 @@ const buildMapHtml = (lat: number, lng: number, zoom: number) => `
         };
         postToRN(curData);
       })
-      .catch(() => {
+      .catch(function() {
         loading.style.display = 'none';
-        const fallback = {
+        var shortAddr = lat.toFixed(4) + '°N, ' + lng.toFixed(4) + '°E';
+        var fallback = {
           type: 'location',
           lat: lat, lng: lng,
-          displayName: lat.toFixed(4) + '°N, ' + lng.toFixed(4) + '°E',
-          shortAddress: lat.toFixed(4) + '°N, ' + lng.toFixed(4) + '°E',
+          displayName: shortAddr,
+          shortAddress: shortAddr,
           city: '', governorate: '', district: '', road: '',
         };
         curData = fallback;
@@ -218,72 +226,78 @@ const buildMapHtml = (lat: number, lng: number, zoom: number) => `
     }
 
     function postToRN(data) {
-      if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify(data));
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(data));
+      }
     }
 
-    // Messages from React Native
     function handleMsg(e) {
       try {
-        const d = JSON.parse(e.data || e.nativeEvent?.data || '{}');
-        if (d.type === 'setView') {
+        var raw = (e && e.data) ? e.data : (e && e.nativeEvent ? e.nativeEvent.data : '{}');
+        var d = JSON.parse(raw);
+        if (d.type === 'setView' && map) {
           map.setView([d.lat, d.lng], d.zoom || 15, { animate: true });
-        }
-        if (d.type === 'confirmRequest') {
-          postToRN({ type: 'confirmed', location: curData });
         }
       } catch(err) {}
     }
     document.addEventListener('message', handleMsg);
     window.addEventListener('message', handleMsg);
 
-    // Search
-    let sTimer = null;
-    const sInput   = document.getElementById('search-input');
-    const sResults = document.getElementById('search-results');
-
-    sInput.addEventListener('input', function() {
-      clearTimeout(sTimer);
-      const q = this.value.trim();
-      if (q.length < 2) { sResults.style.display='none'; return; }
-      sTimer = setTimeout(() => doSearch(q), 600);
-    });
-
+    var sTimer = null;
     function doSearch(q) {
       fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(q + ' اليمن') + '&format=json&limit=5&accept-language=ar')
-        .then(r => r.json())
-        .then(res => {
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
           if (!res.length) return;
+          var sResults = document.getElementById('search-results');
           sResults.innerHTML = '';
-          res.forEach(r => {
-            const d = document.createElement('div');
+          res.forEach(function(r) {
+            var d = document.createElement('div');
             d.className = 'sr-item';
             d.textContent = r.display_name.split(',').slice(0,3).join('،');
-            d.onclick = () => {
-              map.setView([parseFloat(r.lat), parseFloat(r.lon)], 15, { animate: true });
+            d.onclick = function() {
+              if (map) map.setView([parseFloat(r.lat), parseFloat(r.lon)], 15, { animate: true });
               sResults.style.display = 'none';
-              sInput.value = '';
+              document.getElementById('search-input').value = '';
             };
             sResults.appendChild(d);
           });
           sResults.style.display = 'block';
-        });
+        })
+        .catch(function() {});
     }
 
     function clearSearch() {
-      sInput.value = '';
-      sResults.style.display = 'none';
+      document.getElementById('search-input').value = '';
+      document.getElementById('search-results').style.display = 'none';
     }
 
-    document.addEventListener('click', e => {
-      if (!sResults.contains(e.target) && e.target !== sInput) sResults.style.display = 'none';
+    document.addEventListener('DOMContentLoaded', function() {
+      var sInput = document.getElementById('search-input');
+      var sResults = document.getElementById('search-results');
+      if (sInput) {
+        sInput.addEventListener('input', function() {
+          clearTimeout(sTimer);
+          var q = this.value.trim();
+          if (q.length < 2) { sResults.style.display='none'; return; }
+          sTimer = setTimeout(function() { doSearch(q); }, 600);
+        });
+      }
+      document.addEventListener('click', function(e) {
+        if (!sResults.contains(e.target) && e.target !== sInput) sResults.style.display = 'none';
+      });
     });
 
-    // Initial geocode
-    setTimeout(() => reverseGeocode(DEFAULT.lat, DEFAULT.lng), 800);
+    if (typeof L !== 'undefined') {
+      initMap();
+    } else {
+      window.addEventListener('load', function() {
+        if (typeof L !== 'undefined') initMap();
+      });
+    }
   <\/script>
 </body>
-</html>
-`;
+</html>`;
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -300,6 +314,8 @@ export function MapPickerModal({
   const [pendingLocation, setPendingLocation] = useState<MapLocation | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [locLoading, setLocLoading] = useState(false);
+  const [mapError, setMapError] = useState(false);
+  const readyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const initLat = initialLocation?.lat ?? 15.3694;
   const initLng = initialLocation?.lng ?? 44.1910;
@@ -307,9 +323,42 @@ export function MapPickerModal({
 
   const mapHtml = buildMapHtml(initLat, initLng, zoom);
 
+  // Reset state when modal opens/closes
+  useEffect(() => {
+    if (visible) {
+      setMapReady(false);
+      setMapError(false);
+      setPendingLocation(null);
+      // Fallback: force-show map after 5 seconds even if onLoadEnd doesn't fire
+      readyTimerRef.current = setTimeout(() => {
+        setMapReady(true);
+      }, 5000);
+    } else {
+      if (readyTimerRef.current) clearTimeout(readyTimerRef.current);
+    }
+    return () => {
+      if (readyTimerRef.current) clearTimeout(readyTimerRef.current);
+    };
+  }, [visible]);
+
+  const handleLoadEnd = useCallback(() => {
+    if (readyTimerRef.current) clearTimeout(readyTimerRef.current);
+    setMapReady(true);
+    setMapError(false);
+  }, []);
+
+  const handleError = useCallback(() => {
+    setMapError(true);
+    setMapReady(true);
+  }, []);
+
   const handleMessage = useCallback((event: any) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
+      if (data.type === "ready") {
+        if (readyTimerRef.current) clearTimeout(readyTimerRef.current);
+        setMapReady(true);
+      }
       if (data.type === "location") {
         setPendingLocation({
           lat: data.lat,
@@ -382,21 +431,37 @@ export function MapPickerModal({
             <View style={styles.mapLoading}>
               <ActivityIndicator size="large" color={colors.light.navy} />
               <Text style={styles.mapLoadingText}>جارٍ تحميل الخريطة...</Text>
+              <Text style={styles.mapLoadingHint}>تأكد من اتصال الإنترنت</Text>
             </View>
           )}
-          <WebView
-            ref={webRef}
-            source={{ html: mapHtml }}
-            style={[styles.webview, !mapReady && { opacity: 0 }]}
-            onLoad={() => setMapReady(true)}
-            onMessage={handleMessage}
-            javaScriptEnabled
-            domStorageEnabled
-            startInLoadingState={false}
-            allowsInlineMediaPlayback
-            mixedContentMode="always"
-            originWhitelist={["*"]}
-          />
+          {mapError ? (
+            <View style={styles.mapErrorBox}>
+              <Feather name="alert-circle" size={48} color={colors.light.mutedForeground} />
+              <Text style={styles.mapErrorTitle}>تعذّر تحميل الخريطة</Text>
+              <Text style={styles.mapErrorSub}>
+                تحقق من اتصال الإنترنت وأعد المحاولة
+              </Text>
+            </View>
+          ) : (
+            <WebView
+              ref={webRef}
+              source={{ html: mapHtml }}
+              style={[styles.webview, !mapReady && { opacity: 0 }]}
+              onLoad={handleLoadEnd}
+              onLoadEnd={handleLoadEnd}
+              onError={handleError}
+              onMessage={handleMessage}
+              javaScriptEnabled
+              domStorageEnabled
+              startInLoadingState={false}
+              allowsInlineMediaPlayback
+              mixedContentMode="always"
+              originWhitelist={["*"]}
+              allowFileAccessFromFileURLs
+              allowUniversalAccessFromFileURLs
+              scalesPageToFit={false}
+            />
+          )}
         </View>
 
         {/* Selected location card */}
@@ -480,9 +545,31 @@ const styles = StyleSheet.create({
     backgroundColor: colors.light.muted, gap: 12, zIndex: 5,
   },
   mapLoadingText: {
+    fontFamily: "Cairo_600SemiBold",
+    fontSize: 15,
+    color: colors.light.foreground,
+  },
+  mapLoadingHint: {
     fontFamily: "Cairo_400Regular",
-    fontSize: 14,
+    fontSize: 12,
     color: colors.light.mutedForeground,
+  },
+  mapErrorBox: {
+    flex: 1,
+    alignItems: "center", justifyContent: "center",
+    gap: 12, padding: 32,
+    backgroundColor: colors.light.muted,
+  },
+  mapErrorTitle: {
+    fontFamily: "Cairo_700Bold",
+    fontSize: 16,
+    color: colors.light.foreground,
+  },
+  mapErrorSub: {
+    fontFamily: "Cairo_400Regular",
+    fontSize: 13,
+    color: colors.light.mutedForeground,
+    textAlign: "center",
   },
   webview: { flex: 1 },
   bottomCard: {
