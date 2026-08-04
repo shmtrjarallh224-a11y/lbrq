@@ -132,7 +132,7 @@ export default function Layout({ children }: LayoutProps) {
         <div className="p-3 border-t border-white/10">
           <div className="flex items-center gap-3 bg-white/5 rounded-xl px-3 py-3">
             <div className="w-9 h-9 rounded-full bg-[#E8A020] flex items-center justify-center font-bold text-[#0D1628] text-sm shrink-0">
-              {user?.avatar ?? "م"}
+              {user?.name?.[0] ?? "م"}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold truncate text-white">{user?.name ?? "المالك"}</p>
@@ -186,7 +186,7 @@ export default function Layout({ children }: LayoutProps) {
             </Link>
             <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-muted cursor-pointer hover:bg-muted/80 transition-colors">
               <div className="w-6 h-6 rounded-full bg-[#E8A020] flex items-center justify-center text-[#0D1628] text-xs font-bold">
-                {user?.avatar ?? "م"}
+                {user?.name?.[0] ?? "م"}
               </div>
               <span className="text-sm font-medium text-foreground">{user?.name?.split(" ")[0] ?? "المالك"}</span>
               <ChevronDown size={14} className="text-muted-foreground" />

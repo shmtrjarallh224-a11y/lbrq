@@ -55,7 +55,7 @@ export default function Notifications() {
     
     // Mutation - we would normally loop, but since we don't have a bulk API:
     unreadIds.forEach(id => {
-      markReadMut.mutate(id, {
+      markReadMut.mutate({ id }, {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/notifications"] })
       });
     });
@@ -66,7 +66,7 @@ export default function Notifications() {
     if (notif?.read) return;
     
     setLocalNotifs(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-    markReadMut.mutate(id, {
+    markReadMut.mutate({ id }, {
       onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/notifications"] })
     });
   };

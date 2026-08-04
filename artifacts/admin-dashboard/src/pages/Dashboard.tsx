@@ -45,8 +45,8 @@ function StatCard({
 
 export default function Dashboard() {
   const { data: stats, isLoading: statsLoading, error: statsError } = useGetStats();
-  const { data: orders = [], isLoading: ordersLoading } = useGetOrders();
-  const { data: payments = [] } = useGetPayments();
+  const { data: orders = [], isLoading: ordersLoading, error: ordersError } = useGetOrders();
+  const { data: payments = [], error: paymentsError } = useGetPayments();
 
   const recentOrders = useMemo(() => {
     return [...orders].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 6);
@@ -126,10 +126,21 @@ export default function Dashboard() {
     );
   }
 
-  if (statsError) {
+  if (statsError || ordersError || paymentsError) {
     return (
-      <div className="flex h-[60vh] items-center justify-center text-red-500">
-        خطأ في تحميل بيانات لوحة التحكم
+      <div className="flex h-[60vh] flex-col items-center justify-center gap-3 text-red-500">
+        <p className="text-lg font-semibold">خطأ في تحميل البيانات</p>
+        <p className="text-sm text-muted-foreground">
+          {statsError ? "تعذّر تحميل إحصائيات لوحة التحكم" :
+           ordersError ? "تعذّر تحميل قائمة الطلبات" :
+           "تعذّر تحميل بيانات المدفوعات"}
+        </p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-2 px-4 py-2 bg-[#1A2744] text-white rounded-lg text-sm hover:bg-[#1A2744]/80 transition-colors"
+        >
+          إعادة المحاولة
+        </button>
       </div>
     );
   }
@@ -207,12 +218,15 @@ export default function Dashboard() {
                 contentStyle={{ fontFamily: "Cairo", fontSize: 12, direction: "rtl" }}
               />
               <Bar dataKey="orders" fill="#1A2744" radius={[6, 6, 0, 0]} name="orders" />
-              <Bar dataKey="revenue" fill="#E8A020" radius={[6, 6, 0, 0]} name="revenue" hide />
+              <Bar dataKey="revenue" fill="#E8A020" radius={[6, 6, 0, 0]} name="revenue" />
             </BarChart>
           </ResponsiveContainer>
           <div className="flex gap-4 mt-2">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="w-3 h-3 rounded-sm bg-[#1A2744]" />الطلبات
+            </span>
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="w-3 h-3 rounded-sm bg-[#E8A020]" />الإيرادات (ر.ي)
             </span>
           </div>
         </div>

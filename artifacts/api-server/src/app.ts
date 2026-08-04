@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import session from "express-session";
 import pinoHttp from "pino-http";
@@ -51,5 +51,12 @@ app.use(
 );
 
 app.use("/api", router);
+
+// Global error handler — catches any unhandled async errors from routes
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  logger.error(err);
+  res.status(500).json({ error: "حدث خطأ داخلي في الخادم" });
+});
 
 export default app;

@@ -20,7 +20,13 @@ import Notifications from "@/pages/Notifications";
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
+  // Wait for session check to finish before redirecting
+  if (isLoading) return (
+    <div className="flex h-screen items-center justify-center">
+      <div className="w-8 h-8 border-4 border-[#1A2744] border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
   if (!isAuthenticated) return <Redirect to="/login" />;
   return <>{children}</>;
 }

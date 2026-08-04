@@ -260,6 +260,12 @@ const DEMO_CUSTOMER: AuthUser = {
   createdAt: "2024-01-01",
 };
 
+// كلمات مرور الحسابات التجريبية
+const DEMO_PASSWORDS: Record<string, string> = {
+  "777123456": "123456",
+  "777654321": "123456",
+};
+
 const SEED_SHIPMENTS: Shipment[] = [
   {
     id: "s1",
@@ -440,25 +446,47 @@ const COMMISSION_RATE = 0.065; // 6.5% عمولة التطبيق
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [allUsers, setAllUsers] = useState<AuthUser[]>([DEMO_CUSTOMER, DEMO_DRIVER]);
+  const [userPasswords, setUserPasswords] = useState<Record<string, string>>(DEMO_PASSWORDS);
   const [shipments, setShipments] = useState<Shipment[]>(SEED_SHIPMENTS);
   const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>({});
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
   useEffect(() => {
     const load = async () => {
-      const [userStr, usersStr, shipmentsStr, chatsStr, notifsStr] =
-        await Promise.all([
-          AsyncStorage.getItem("albarq_current_user"),
-          AsyncStorage.getItem("albarq_all_users"),
-          AsyncStorage.getItem("albarq_shipments"),
-          AsyncStorage.getItem("albarq_chats"),
-          AsyncStorage.getItem("albarq_notifications"),
-        ]);
-      // لا نستعيد جلسة المستخدم تلقائياً — يجب تسجيل الدخول في كل مرة
-      if (usersStr) setAllUsers(JSON.parse(usersStr));
-      if (shipmentsStr) setShipments(JSON.parse(shipmentsStr));
-      if (chatsStr) setChatMessages(JSON.parse(chatsStr));
-      if (notifsStr) setNotifications(JSON.parse(notifsStr));
+      try {
+        const [userStr, usersStr, passwordsStr, shipmentsStr, chatsStr, notifsStr] =
+          await Promise.all([
+            AsyncStorage.getItem("albarq_current_user"),
+            AsyncStorage.getItem("albarq_all_users"),
+            AsyncStorage.getItem("albarq_user_passwords"),
+            AsyncStorage.getItem("albarq_shipments"),
+            AsyncStorage.getItem("albarq_chats"),
+            AsyncStorage.getItem("albarq_notifications"),
+          ]);
+        // استعادة الجلسة السابقة تلقائياً عند فتح التطبيق
+        if (userStr) {
+          try { setCurrentUser(JSON.parse(userStr)); } catch {}
+        }
+        if (usersStr) {
+          try { setAllUsers(JSON.parse(usersStr)); } catch {}
+        }
+        if (passwordsStr) {
+          try {
+            setUserPasswords(prev => ({ ...DEMO_PASSWORDS, ...JSON.parse(passwordsStr) }));
+          } catch {}
+        }
+        if (shipmentsStr) {
+          try { setShipments(JSON.parse(shipmentsStr)); } catch {}
+        }
+        if (chatsStr) {
+          try { setChatMessages(JSON.parse(chatsStr)); } catch {}
+        }
+        if (notifsStr) {
+          try { setNotifications(JSON.parse(notifsStr)); } catch {}
+        }
+      } catch {
+        // فشل التحميل من التخزين — نبدأ بالبيانات الافتراضية
+      }
     };
     load();
   }, []);
@@ -473,7 +501,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           createdAt: new Date().toISOString(),
         };
         const updated = [n, ...prev];
-        AsyncStorage.setItem("albarq_notifications", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_notifications", JSON.stringify(updated)).catch(() => {});
         return updated;
       });
     },
@@ -481,20 +509,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const login = useCallback(
-    async (phone: string, _password: string): Promise<AuthUser | null> => {
+    async (phone: string, password: string): Promise<AuthUser | null> => {
       const u = allUsers.find((u) => u.phone === phone);
       if (!u) return null;
+      // التحقق من كلمة المرور
+      const storedPassword = userPasswords[phone];
+      if (storedPassword && storedPassword !== password) return null;
       setCurrentUser(u);
-      await AsyncStorage.setItem("albarq_current_user", JSON.stringify(u));
+      await AsyncStorage.setItem("albarq_current_user", JSON.stringify(u)).catch(() => {});
       return u;
     },
-    [allUsers]
+    [allUsers, userPasswords]
   );
 
   const register = useCallback(
     async (
       userData: Omit<AuthUser, "id" | "rating" | "tripsCount" | "verified" | "createdAt">,
-      _password: string
+      password: string
     ): Promise<AuthUser> => {
       const newUser: AuthUser = {
         ...userData,
@@ -505,20 +536,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString().split("T")[0],
       };
       const updatedUsers = [...allUsers, newUser];
+      const updatedPasswords = { ...userPasswords, [userData.phone]: password };
       setAllUsers(updatedUsers);
+      setUserPasswords(updatedPasswords);
       setCurrentUser(newUser);
       await Promise.all([
-        AsyncStorage.setItem("albarq_all_users", JSON.stringify(updatedUsers)),
-        AsyncStorage.setItem("albarq_current_user", JSON.stringify(newUser)),
+        AsyncStorage.setItem("albarq_all_users", JSON.stringify(updatedUsers)).catch(() => {}),
+        AsyncStorage.setItem("albarq_current_user", JSON.stringify(newUser)).catch(() => {}),
+        AsyncStorage.setItem("albarq_user_passwords", JSON.stringify(updatedPasswords)).catch(() => {}),
       ]);
       return newUser;
     },
-    [allUsers]
+    [allUsers, userPasswords]
   );
 
   const logout = useCallback(() => {
     setCurrentUser(null);
-    AsyncStorage.removeItem("albarq_current_user");
+    AsyncStorage.removeItem("albarq_current_user").catch(() => {});
   }, []);
 
   const updateCurrentUser = useCallback((data: Partial<AuthUser>) => {
@@ -529,10 +563,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const updated = { ...prev, ...safeData };
       setAllUsers((users) => {
         const u = users.map((u) => (u.id === prev.id ? updated : u));
-        AsyncStorage.setItem("albarq_all_users", JSON.stringify(u));
+        AsyncStorage.setItem("albarq_all_users", JSON.stringify(u)).catch(() => {});
         return u;
       });
-      AsyncStorage.setItem("albarq_current_user", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_current_user", JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);
@@ -540,7 +574,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addShipment = useCallback((shipment: Shipment) => {
     setShipments((prev) => {
       const updated = [shipment, ...prev];
-      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);
@@ -561,7 +595,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             timeline: buildTimeline(s.type, "driver_accepted"),
           };
         });
-        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
         return updated;
       });
       addNotification({
@@ -585,7 +619,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             timeline: buildTimeline(s.type, "price_pending"),
           };
         });
-        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
         return updated;
       });
       const s = shipments.find((s) => s.id === shipmentId);
@@ -609,7 +643,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           timeline: buildTimeline(s.type, "payment_pending"),
         };
       });
-      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);
@@ -632,7 +666,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           timeline: buildTimeline(s.type, "confirmed"),
         };
       });
-      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
       return updated;
     });
     const s = shipments.find((s) => s.id === shipmentId);
@@ -657,7 +691,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           timeline: buildTimeline(s.type, "pending_driver"),
         };
       });
-      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);
@@ -667,7 +701,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const updated = prev.map((s) =>
         s.id === shipmentId ? { ...s, status: "cancelled" as ShipmentStatus } : s
       );
-      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);
@@ -694,7 +728,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             timeline: buildTimeline(s.type, "payment_pending"),
           };
         });
-        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
         return updated;
       });
     },
@@ -709,7 +743,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const newTimeline = buildTimeline(s.type, newStatus);
           return { ...s, status: newStatus, timeline: newTimeline };
         });
-        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_shipments", JSON.stringify(updated)).catch(() => {});
         return updated;
       });
       const s = shipments.find((s) => s.id === shipmentId);
@@ -735,7 +769,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           timestamp: new Date().toISOString(),
         };
         const updated = { ...prev, [msg.orderId]: [...msgs, newMsg] };
-        AsyncStorage.setItem("albarq_chats", JSON.stringify(updated));
+        AsyncStorage.setItem("albarq_chats", JSON.stringify(updated)).catch(() => {});
         return updated;
       });
     },
@@ -745,7 +779,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => {
       const updated = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
-      AsyncStorage.setItem("albarq_notifications", JSON.stringify(updated));
+      AsyncStorage.setItem("albarq_notifications", JSON.stringify(updated)).catch(() => {});
       return updated;
     });
   }, []);

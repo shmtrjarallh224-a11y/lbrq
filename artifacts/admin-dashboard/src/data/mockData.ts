@@ -3,7 +3,7 @@
 export type OrderStatus =
   | "pending_driver" | "driver_accepted" | "price_pending" | "payment_pending"
   | "confirmed" | "packed" | "in_transit" | "approaching" | "arriving"
-  | "on_the_way" | "destination_reached" | "delivered" | "cancelled";
+  | "loaded" | "on_the_way" | "destination_reached" | "delivered" | "cancelled";
 
 export type OrderType = "transport" | "parcel";
 
@@ -127,6 +127,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   in_transit: "في الطريق",
   approaching: "قريب من الوصول",
   arriving: "وصل لمكتب الوكيل",
+  loaded: "تم التحميل",
   on_the_way: "في الطريق للمستلم",
   destination_reached: "وصل للمستلم",
   delivered: "تم التسليم",
@@ -143,6 +144,7 @@ export const STATUS_COLORS: Record<OrderStatus, string> = {
   in_transit: "bg-blue-100 text-blue-800",
   approaching: "bg-sky-100 text-sky-800",
   arriving: "bg-cyan-100 text-cyan-800",
+  loaded: "bg-lime-100 text-lime-800",
   on_the_way: "bg-indigo-100 text-indigo-800",
   destination_reached: "bg-violet-100 text-violet-800",
   delivered: "bg-green-100 text-green-800",
