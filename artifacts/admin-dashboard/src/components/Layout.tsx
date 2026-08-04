@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Package, Users, Truck,
   BarChart3, Settings, Bell, Search, Menu,
   LogOut, DollarSign, Wallet, FileText, Activity,
-  HardDrive, Shield, ChevronDown, X,
+  HardDrive, Shield, ChevronDown, X, UserCog,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -31,6 +31,7 @@ const NAV_GROUPS = [
   {
     label: "النظام",
     items: [
+      { href: "/admin-users",  label: "إدارة الموظفين",   icon: UserCog     },
       { href: "/notifications",label: "الإشعارات",        icon: Bell,       badge: () => NOTIFICATIONS.filter(n => !n.read).length || undefined },
       { href: "/activity",     label: "سجل النشاطات",    icon: Activity    },
       { href: "/backup",       label: "النسخ الاحتياطي", icon: HardDrive   },

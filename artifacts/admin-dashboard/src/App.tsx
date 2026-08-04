@@ -16,6 +16,7 @@ import Backup from "@/pages/Backup";
 import Security from "@/pages/Security";
 import Reports from "@/pages/Reports";
 import Notifications from "@/pages/Notifications";
+import AdminUsers from "@/pages/AdminUsers";
 
 const queryClient = new QueryClient();
 
@@ -59,6 +60,7 @@ function Router() {
                 <Route path="/notifications" component={Notifications}/>
                 <Route path="/security"      component={Security}     />
                 <Route path="/settings"      component={Settings}     />
+                <Route path="/admin-users"   component={AdminUsers}   />
                 <Route>
                   <div className="flex flex-col items-center justify-center h-64 text-muted-foreground">
                     <p className="text-4xl mb-3">404</p>
