@@ -1,28 +1,82 @@
+import { useMemo } from "react";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell
 } from "recharts";
-import { DollarSign, TrendingUp, Package, Percent } from "lucide-react";
-import { MONTHLY_ORDERS, GOVERNORATE_REVENUE, ORDERS, AGENTS } from "@/data/mockData";
+import { DollarSign, TrendingUp, Package, Percent, Loader2 } from "lucide-react";
+import { useGetStats, useGetOrders, useGetPayments, useGetAgents } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
-
-const VEHICLE_REVENUE = [
-  { name: "قاطرة", revenue: 198000, trips: 28 },
-  { name: "شاحنة كبيرة", revenue: 142000, trips: 22 },
-  { name: "شاحنة متوسطة", revenue: 87000, trips: 18 },
-  { name: "ديانة", revenue: 43000, trips: 14 },
-];
 
 const PIE_COLORS = ["#1A2744", "#E8A020", "#3B82F6", "#10B981"];
 
-const MONTHLY_REVENUE_ONLY = MONTHLY_ORDERS.map(m => ({ ...m, growth: Math.round((Math.random() * 30) - 5) }));
-
-const totalRevenue = ORDERS.filter(o => o.price).reduce((s, o) => s + (o.price ?? 0), 0);
-const deliveredCount = ORDERS.filter(o => o.status === "delivered").length;
-const avgOrder = deliveredCount ? Math.round(totalRevenue / deliveredCount) : 0;
-const completionRate = Math.round(deliveredCount / ORDERS.length * 100);
-
 export default function Revenue() {
+  const { data: stats, isLoading: statsLoading } = useGetStats();
+  const { data: orders = [], isLoading: ordersLoading } = useGetOrders();
+  const { data: payments = [], isLoading: paymentsLoading } = useGetPayments();
+  const { data: agents = [], isLoading: agentsLoading } = useGetAgents();
+
+  const totalRevenue = stats?.totalRevenue || 0;
+  const deliveredCount = stats?.deliveredOrders || 0;
+  const avgOrder = deliveredCount ? Math.round(totalRevenue / deliveredCount) : 0;
+  const completionRate = stats?.totalOrders ? Math.round((deliveredCount / stats.totalOrders) * 100) : 0;
+
+  const { monthlyData, governorateRevenue, vehicleRevenue, topAgents } = useMemo(() => {
+    // Monthly Data
+    const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    const now = new Date();
+    const last6Months = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      return { month: months[d.getMonth()], monthNum: d.getMonth(), year: d.getFullYear(), revenue: 0 };
+    }).reverse();
+
+    payments.forEach(p => {
+      if (p.status === "paid" && p.amount && p.paidAt) {
+        const d = new Date(p.paidAt);
+        const mData = last6Months.find(m => m.monthNum === d.getMonth() && m.year === d.getFullYear());
+        if (mData) {
+          mData.revenue += p.amount;
+        }
+      }
+    });
+
+    // Governorate Revenue
+    const govMap: Record<string, { orders: number; revenue: number }> = {};
+    orders.forEach(o => {
+      const payment = payments.find(p => p.orderId === o.id);
+      if (payment && payment.status === "paid" && payment.amount) {
+        const gov = o.toGovernorate || "أخرى";
+        if (!govMap[gov]) govMap[gov] = { orders: 0, revenue: 0 };
+        govMap[gov].orders++;
+        govMap[gov].revenue += payment.amount;
+      }
+    });
+    const govRev = Object.entries(govMap).map(([name, data]) => ({ name, ...data })).sort((a, b) => b.revenue - a.revenue).slice(0, 6);
+
+    // Vehicle Revenue
+    const vehMap: Record<string, number> = {};
+    orders.forEach(o => {
+      const payment = payments.find(p => p.orderId === o.id);
+      if (payment && payment.status === "paid" && payment.amount && o.vehicleType) {
+        vehMap[o.vehicleType] = (vehMap[o.vehicleType] || 0) + payment.amount;
+      }
+    });
+    const vehLabels: Record<string, string> = { trailer: "قاطرة", large_truck: "شاحنة كبيرة", medium_truck: "شاحنة متوسطة", pickup: "ديانة" };
+    const vehRev = Object.entries(vehMap).map(([name, revenue]) => ({ name: vehLabels[name] || name, revenue }));
+
+    // Top Agents
+    const top = [...agents].sort((a, b) => b.totalEarned - a.totalEarned).slice(0, 5);
+
+    return { monthlyData: last6Months, governorateRevenue: govRev.length ? govRev : [{ name: "لا يوجد", revenue: 0, orders: 0 }], vehicleRevenue: vehRev, topAgents: top };
+  }, [orders, payments, agents]);
+
+  if (statsLoading || ordersLoading || paymentsLoading || agentsLoading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -33,10 +87,10 @@ export default function Revenue() {
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "إجمالي الإيرادات", val: `${(totalRevenue / 1000).toFixed(0)}k ر.ي`, icon: DollarSign, color: "text-[#E8A020]", bg: "bg-amber-50", sub: "+18% هذا الشهر" },
+          { label: "إجمالي الإيرادات", val: `${(totalRevenue / 1000).toFixed(0)}k ر.ي`, icon: DollarSign, color: "text-[#E8A020]", bg: "bg-amber-50", sub: "إجمالي المحصل" },
           { label: "متوسط قيمة الطلب", val: `${avgOrder.toLocaleString()} ر.ي`, icon: TrendingUp, color: "text-emerald-600", bg: "bg-emerald-50", sub: "لكل طلب مكتمل" },
           { label: "الطلبات المكتملة", val: deliveredCount, icon: Package, color: "text-[#1A2744]", bg: "bg-[#1A2744]/10", sub: `${completionRate}% معدل إتمام` },
-          { label: "نسبة الإتمام", val: `${completionRate}%`, icon: Percent, color: "text-blue-600", bg: "bg-blue-50", sub: "بعد استبعاد الملغى" },
+          { label: "نسبة الإتمام", val: `${completionRate}%`, icon: Percent, color: "text-blue-600", bg: "bg-blue-50", sub: "لجميع الطلبات" },
         ].map(({ label, val, icon: Icon, color, bg, sub }) => (
           <div key={label} className="bg-card border border-border rounded-2xl p-5">
             <div className={cn("w-11 h-11 rounded-xl flex items-center justify-center mb-3", bg)}>
@@ -53,10 +107,9 @@ export default function Revenue() {
       <div className="bg-card border border-border rounded-2xl p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-bold text-base">الإيرادات الشهرية (ريال يمني)</h2>
-          <span className="text-xs bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full font-semibold">نمو مستمر</span>
         </div>
         <ResponsiveContainer width="100%" height={240}>
-          <LineChart data={MONTHLY_REVENUE_ONLY} margin={{ top: 5, right: 20, left: 10, bottom: 0 }}>
+          <LineChart data={monthlyData} margin={{ top: 5, right: 20, left: 10, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
             <XAxis dataKey="month" tick={{ fontSize: 12, fontFamily: "Cairo" }} />
             <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
@@ -82,8 +135,8 @@ export default function Revenue() {
         <div className="bg-card border border-border rounded-2xl p-5">
           <h2 className="font-bold text-base mb-4">الإيرادات حسب المحافظة</h2>
           <div className="space-y-3">
-            {GOVERNORATE_REVENUE.map((item, i) => {
-              const max = GOVERNORATE_REVENUE[0].revenue;
+            {governorateRevenue.map((item, i) => {
+              const max = governorateRevenue[0].revenue || 1;
               const pct = Math.round(item.revenue / max * 100);
               return (
                 <div key={item.name}>
@@ -109,33 +162,41 @@ export default function Revenue() {
         {/* By Vehicle Type */}
         <div className="bg-card border border-border rounded-2xl p-5">
           <h2 className="font-bold text-base mb-4">الإيرادات حسب نوع المركبة</h2>
-          <ResponsiveContainer width="100%" height={180}>
-            <PieChart>
-              <Pie
-                data={VEHICLE_REVENUE}
-                cx="50%"
-                cy="50%"
-                outerRadius={80}
-                dataKey="revenue"
-                nameKey="name"
-                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                labelLine={false}
-              >
-                {VEHICLE_REVENUE.map((_, i) => (
-                  <Cell key={i} fill={PIE_COLORS[i]} />
+          {vehicleRevenue.length > 0 ? (
+            <>
+              <ResponsiveContainer width="100%" height={180}>
+                <PieChart>
+                  <Pie
+                    data={vehicleRevenue}
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={80}
+                    dataKey="revenue"
+                    nameKey="name"
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    labelLine={false}
+                  >
+                    {vehicleRevenue.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(v: any) => [`${Number(v).toLocaleString()} ر.ي`, "الإيرادات"]} contentStyle={{ fontFamily: "Cairo", fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                {vehicleRevenue.map((item, i) => (
+                  <div key={item.name} className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
+                    <span className="text-xs text-muted-foreground truncate">{item.name}</span>
+                  </div>
                 ))}
-              </Pie>
-              <Tooltip formatter={(v: any) => [`${Number(v).toLocaleString()} ر.ي`, "الإيرادات"]} contentStyle={{ fontFamily: "Cairo", fontSize: 12 }} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            {VEHICLE_REVENUE.map((item, i) => (
-              <div key={item.name} className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[i] }} />
-                <span className="text-xs text-muted-foreground truncate">{item.name}</span>
               </div>
-            ))}
-          </div>
+            </>
+          ) : (
+            <div className="flex items-center justify-center h-[180px] text-muted-foreground text-sm">
+              لا توجد بيانات متاحة
+            </div>
+          )}
         </div>
       </div>
 
@@ -154,7 +215,7 @@ export default function Revenue() {
               </tr>
             </thead>
             <tbody>
-              {[...AGENTS].sort((a, b) => b.totalEarned - a.totalEarned).slice(0, 5).map((agent, i) => (
+              {topAgents.map((agent, i) => (
                 <tr key={agent.id} className="border-b border-border last:border-0">
                   <td className="py-3">
                     <span className={cn(
@@ -177,6 +238,11 @@ export default function Revenue() {
                   <td className="py-3 font-bold text-[#1A2744]">{agent.totalEarned.toLocaleString()} ر.ي</td>
                 </tr>
               ))}
+              {topAgents.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-muted-foreground">لا يوجد وكلاء</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

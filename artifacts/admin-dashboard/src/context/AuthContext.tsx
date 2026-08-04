@@ -2,9 +2,15 @@ import React, {
   createContext, useCallback, useContext,
   useEffect, useRef, useState,
 } from "react";
-import { ADMIN_USERS, UserRole } from "@/data/mockData";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+export type UserRole =
+  | "super_admin"
+  | "operations_manager"
+  | "accountant"
+  | "customer_service"
+  | "system_monitor";
 
 export interface AuthUser {
   id: string;
@@ -12,19 +18,18 @@ export interface AuthUser {
   email: string;
   username: string;
   role: UserRole;
-  lastLogin: string;
-  avatar: string;
+  lastLogin?: string;
   twoFactorEnabled: boolean;
 }
 
 interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
-  login: (identifier: string, password: string, remember: boolean) => Promise<"ok" | "invalid" | "suspended">;
-  logout: () => void;
+  isLoading: boolean;
+  login: (identifier: string, password: string) => Promise<"ok" | "invalid" | "suspended" | "error">;
+  logout: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
   logActivity: (action: string, details: string, target?: string) => void;
-  updateUser: (updates: Partial<AuthUser>) => void;
 }
 
 // ─── Role permissions ─────────────────────────────────────────────────────────
@@ -37,35 +42,34 @@ const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   system_monitor:     ["view_all", "notifications"],
 };
 
-// ─── Storage keys ─────────────────────────────────────────────────────────────
-
-const SESSION_KEY  = "albarq_admin_session";
-const ACTIVITY_KEY = "albarq_activity";
-const IDLE_MS      = 30 * 60 * 1000; // 30 minutes
-
-// ─── Context ──────────────────────────────────────────────────────────────────
+const IDLE_MS = 8 * 60 * 60 * 1000; // 8 hours (match session cookie)
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    try {
-      const stored = localStorage.getItem(SESSION_KEY);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
-
+  const [user, setUser]       = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const saveSession = (u: AuthUser) => {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(u));
-  };
+  // On mount: check if there's an active session
+  useEffect(() => {
+    fetch("/api/admin/me", { credentials: "same-origin" })
+      .then(r => r.ok ? r.json() : null)
+      .then((data: AuthUser | null) => {
+        if (data?.id) setUser(data);
+      })
+      .catch(() => {})
+      .finally(() => setIsLoading(false));
+  }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    try {
+      await fetch("/api/admin/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch {}
     setUser(null);
-    localStorage.removeItem(SESSION_KEY);
     if (idleTimer.current) clearTimeout(idleTimer.current);
   }, []);
 
@@ -88,66 +92,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (
     identifier: string,
     password: string,
-    remember: boolean,
-  ): Promise<"ok" | "invalid" | "suspended"> => {
-    await new Promise(r => setTimeout(r, 900));
+  ): Promise<"ok" | "invalid" | "suspended" | "error"> => {
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ identifier, password }),
+      });
 
-    const found = ADMIN_USERS.find(
-      u => (u.email === identifier || u.username === identifier) && u.password === password
-    );
-    if (!found) return "invalid";
-    if (found.status === "suspended") return "suspended";
+      if (res.ok) {
+        const data: AuthUser = await res.json();
+        setUser(data);
+        return "ok";
+      }
 
-    const now = new Date().toLocaleString("ar-YE", { hour12: true });
-    const authUser: AuthUser = {
-      id: found.id,
-      name: found.name,
-      email: found.email,
-      username: found.username,
-      role: found.role as UserRole,
-      lastLogin: now,
-      avatar: found.name.charAt(0),
-      twoFactorEnabled: found.twoFactorEnabled ?? false,
-    };
-
-    setUser(authUser);
-    if (remember) saveSession(authUser);
-
-    // Log activity
-    const log = {
-      id: Date.now().toString(),
-      userId: authUser.id,
-      userName: authUser.name,
-      userRole: authUser.role,
-      action: "login",
-      details: `تسجيل دخول ناجح — ${authUser.email}`,
-      timestamp: new Date().toISOString(),
-      ip: "192.168.1.x",
-      device: navigator.userAgent.includes("Mobile") ? "جوال" : "حاسوب",
-    };
-    const existing = JSON.parse(localStorage.getItem(ACTIVITY_KEY) ?? "[]");
-    localStorage.setItem(ACTIVITY_KEY, JSON.stringify([log, ...existing].slice(0, 500)));
-
-    return "ok";
+      if (res.status === 403) return "suspended";
+      if (res.status === 401) return "invalid";
+      return "error";
+    } catch {
+      return "error";
+    }
   }, []);
 
-  const logActivity = useCallback((action: string, details: string, target?: string) => {
-    if (!user) return;
-    const log = {
-      id: Date.now().toString(),
-      userId: user.id,
-      userName: user.name,
-      userRole: user.role,
-      action,
-      details,
-      target,
-      timestamp: new Date().toISOString(),
-      ip: "192.168.1.x",
-      device: navigator.userAgent.includes("Mobile") ? "جوال" : "حاسوب",
-    };
-    const existing = JSON.parse(localStorage.getItem(ACTIVITY_KEY) ?? "[]");
-    localStorage.setItem(ACTIVITY_KEY, JSON.stringify([log, ...existing].slice(0, 500)));
-  }, [user]);
+  const logActivity = useCallback((_action: string, _details: string, _target?: string) => {
+    // Activity logging is handled server-side automatically
+  }, []);
 
   const hasPermission = useCallback((permission: string): boolean => {
     if (!user) return false;
@@ -156,25 +126,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return perms.includes(permission) || perms.includes("view_all");
   }, [user]);
 
-  const updateUser = useCallback((updates: Partial<AuthUser>) => {
-    setUser(prev => {
-      if (!prev) return null;
-      const updated = { ...prev, ...updates };
-      const stored = localStorage.getItem(SESSION_KEY);
-      if (stored) saveSession(updated);
-      return updated;
-    });
-  }, []);
-
   return (
     <AuthContext.Provider value={{
       user,
       isAuthenticated: !!user,
+      isLoading,
       login,
       logout,
       hasPermission,
       logActivity,
-      updateUser,
     }}>
       {children}
     </AuthContext.Provider>

@@ -1,55 +1,90 @@
 import { useState, useMemo } from "react";
-import { DollarSign, Search, CheckCircle, XCircle, Clock, AlertCircle, Eye, Download } from "lucide-react";
+import { DollarSign, Search, CheckCircle, XCircle, Clock, AlertCircle, Eye, Download, Loader2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetPayments, useGetOrders, useGetCustomers, useUpdatePayment } from "@workspace/api-client-react";
 import {
-  ORDERS, PAYMENT_STATUS_LABELS, PAYMENT_STATUS_COLORS,
-  PAYMENT_METHOD_LABELS, STATUS_LABELS, STATS, PaymentStatus, PaymentMethod,
+  PAYMENT_STATUS_LABELS, PAYMENT_STATUS_COLORS,
+  PAYMENT_METHOD_LABELS, PaymentStatus, PaymentMethod,
 } from "@/data/mockData";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 
-const PAYMENT_ICONS: Record<PaymentStatus, React.ReactNode> = {
+const PAYMENT_ICONS: Record<string, React.ReactNode> = {
   paid:         <CheckCircle size={14} className="text-emerald-500" />,
   pending:      <Clock       size={14} className="text-yellow-500"  />,
   under_review: <AlertCircle size={14} className="text-orange-500"  />,
   rejected:     <XCircle     size={14} className="text-red-500"     />,
 };
 
-function fmt(n: number) {
+function fmt(n: number | null | undefined) {
+  if (n == null) return "—";
   return n.toLocaleString("ar-YE") + " ر.ي";
 }
 
-function fmtDate(iso: string) {
+function fmtDate(iso: string | null | undefined) {
+  if (!iso) return "—";
   return new Date(iso).toLocaleDateString("ar-YE", { year: "numeric", month: "short", day: "numeric" });
 }
 
 export default function Payments() {
   const { logActivity } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: payments = [], isLoading: paymentsLoading } = useGetPayments();
+  const { data: orders = [], isLoading: ordersLoading } = useGetOrders();
+  const { data: customers = [], isLoading: customersLoading } = useGetCustomers();
+  const updatePayment = useUpdatePayment();
+
   const [search, setSearch]         = useState("");
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | "all">("all");
   const [methodFilter, setMethodFilter] = useState<PaymentMethod | "all">("all");
-  const [selectedOrder, setSelectedOrder] = useState<string | null>(null);
+  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
 
-  const ordersWithPayment = useMemo(() =>
-    ORDERS.filter(o => o.payment).sort((a, b) =>
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    ), []);
+  const enrichedPayments = useMemo(() => {
+    return payments.map(p => {
+      const order = orders.find(o => o.id === p.orderId);
+      const customer = order ? customers.find(c => c.id === order.customerId) : null;
+      return {
+        ...p,
+        trackingCode: order?.trackingCode || `طلب (${p.orderId.slice(-4)})`,
+        customerName: customer?.name || "عميل",
+        agentId: order?.agentId
+      };
+    }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [payments, orders, customers]);
 
-  const filtered = useMemo(() => ordersWithPayment.filter(o => {
+  const filtered = useMemo(() => enrichedPayments.filter(p => {
     const q = search.toLowerCase();
-    const matchSearch = !q || o.trackingCode.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q);
-    const matchStatus = statusFilter === "all" || o.payment?.status === statusFilter;
-    const matchMethod = methodFilter === "all" || o.payment?.method === methodFilter;
+    const matchSearch = !q || p.trackingCode.toLowerCase().includes(q) || p.customerName.toLowerCase().includes(q);
+    const matchStatus = statusFilter === "all" || p.status === statusFilter;
+    const matchMethod = methodFilter === "all" || p.method === methodFilter;
     return matchSearch && matchStatus && matchMethod;
-  }), [ordersWithPayment, search, statusFilter, methodFilter]);
+  }), [enrichedPayments, search, statusFilter, methodFilter]);
 
-  const selected = ordersWithPayment.find(o => o.id === selectedOrder);
+  const selected = enrichedPayments.find(p => p.id === selectedPaymentId);
+
+  const handleUpdatePayment = (id: string, status: "paid" | "rejected", trackingCode: string) => {
+    updatePayment.mutate({ id, data: { status } }, {
+      onSuccess: () => {
+        logActivity(status === "paid" ? "payment_confirm" : "payment_reject", `${status === "paid" ? "تأكيد" : "رفض"} دفع ${trackingCode}`, trackingCode);
+        queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      }
+    });
+  };
 
   const statsData = [
-    { label: "إجمالي المدفوع",      value: ORDERS.filter(o => o.payment?.status === "paid").reduce((s,o) => s+(o.payment?.amount??0),0), color:"bg-emerald-50 text-emerald-700", icon:<CheckCircle size={18} className="text-emerald-500"/> },
-    { label: "بانتظار الدفع",       value: ORDERS.filter(o => o.payment?.status === "pending").length,      color:"bg-yellow-50 text-yellow-700",  icon:<Clock size={18} className="text-yellow-500"/>     , isCount:true },
-    { label: "قيد المراجعة",        value: ORDERS.filter(o => o.payment?.status === "under_review").length, color:"bg-orange-50 text-orange-700",  icon:<AlertCircle size={18} className="text-orange-500"/>, isCount:true },
-    { label: "مدفوعات مرفوضة",      value: ORDERS.filter(o => o.payment?.status === "rejected").length,     color:"bg-red-50 text-red-700",        icon:<XCircle size={18} className="text-red-500"/>      , isCount:true },
+    { label: "إجمالي المدفوع",      value: payments.filter(p => p.status === "paid").reduce((s,p) => s+(p.amount??0),0), color:"bg-emerald-50 text-emerald-700", icon:<CheckCircle size={18} className="text-emerald-500"/> },
+    { label: "بانتظار الدفع",       value: payments.filter(p => p.status === "pending").length,      color:"bg-yellow-50 text-yellow-700",  icon:<Clock size={18} className="text-yellow-500"/>     , isCount:true },
+    { label: "قيد المراجعة",        value: payments.filter(p => p.status === "under_review").length, color:"bg-orange-50 text-orange-700",  icon:<AlertCircle size={18} className="text-orange-500"/>, isCount:true },
+    { label: "مدفوعات مرفوضة",      value: payments.filter(p => p.status === "rejected").length,     color:"bg-red-50 text-red-700",        icon:<XCircle size={18} className="text-red-500"/>      , isCount:true },
   ];
+
+  if (paymentsLoading || ordersLoading || customersLoading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -128,32 +163,32 @@ export default function Payments() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {filtered.map(order => (
+                  {filtered.map(p => (
                     <tr
-                      key={order.id}
+                      key={p.id}
                       className={cn(
                         "hover:bg-muted/30 transition-colors cursor-pointer",
-                        selectedOrder === order.id && "bg-[#E8A020]/5"
+                        selectedPaymentId === p.id && "bg-[#E8A020]/5"
                       )}
-                      onClick={() => setSelectedOrder(order.id === selectedOrder ? null : order.id)}
+                      onClick={() => setSelectedPaymentId(p.id === selectedPaymentId ? null : p.id)}
                     >
-                      <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1A2744]">{order.trackingCode}</td>
-                      <td className="py-3 px-4 text-sm font-medium">{order.customerName}</td>
+                      <td className="py-3 px-4 font-mono text-xs font-semibold text-[#1A2744]">{p.trackingCode}</td>
+                      <td className="py-3 px-4 text-sm font-medium">{p.customerName}</td>
                       <td className="py-3 px-4 font-bold text-[#1A2744]">
-                        {order.payment?.amount ? fmt(order.payment.amount) : "—"}
+                        {p.amount ? fmt(p.amount) : "—"}
                       </td>
                       <td className="py-3 px-4 text-xs">
-                        {order.payment?.method ? PAYMENT_METHOD_LABELS[order.payment.method] : "—"}
+                        {p.method ? PAYMENT_METHOD_LABELS[p.method as keyof typeof PAYMENT_METHOD_LABELS] || p.method : "—"}
                       </td>
                       <td className="py-3 px-4">
-                        <span className={cn("inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium border", PAYMENT_STATUS_COLORS[order.payment!.status])}>
-                          {PAYMENT_ICONS[order.payment!.status]}
-                          {PAYMENT_STATUS_LABELS[order.payment!.status]}
+                        <span className={cn("inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium border", PAYMENT_STATUS_COLORS[p.status as keyof typeof PAYMENT_STATUS_COLORS])}>
+                          {PAYMENT_ICONS[p.status]}
+                          {PAYMENT_STATUS_LABELS[p.status as keyof typeof PAYMENT_STATUS_LABELS] || p.status}
                         </span>
                       </td>
                       <td className="py-3 px-4">
                         <button
-                          onClick={e => { e.stopPropagation(); setSelectedOrder(order.id); }}
+                          onClick={e => { e.stopPropagation(); setSelectedPaymentId(p.id); }}
                           className="p-1.5 rounded-lg bg-muted hover:bg-muted/70 transition-colors"
                         >
                           <Eye size={13} />
@@ -176,16 +211,16 @@ export default function Payments() {
             <div className="bg-card border border-border rounded-2xl p-5 space-y-4 sticky top-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-base">تفاصيل الدفع</h3>
-                <button onClick={() => setSelectedOrder(null)} className="text-muted-foreground hover:text-foreground"><XCircle size={16}/></button>
+                <button onClick={() => setSelectedPaymentId(null)} className="text-muted-foreground hover:text-foreground"><XCircle size={16}/></button>
               </div>
 
               {/* Status badge */}
               <span className={cn(
                 "inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded-full font-bold border",
-                PAYMENT_STATUS_COLORS[selected.payment!.status]
+                PAYMENT_STATUS_COLORS[selected.status as keyof typeof PAYMENT_STATUS_COLORS]
               )}>
-                {PAYMENT_ICONS[selected.payment!.status]}
-                {PAYMENT_STATUS_LABELS[selected.payment!.status]}
+                {PAYMENT_ICONS[selected.status]}
+                {PAYMENT_STATUS_LABELS[selected.status as keyof typeof PAYMENT_STATUS_LABELS] || selected.status}
               </span>
 
               {/* Info grid */}
@@ -193,13 +228,13 @@ export default function Payments() {
                 {[
                   { label: "رقم التتبع",    value: selected.trackingCode },
                   { label: "العميل",         value: selected.customerName },
-                  { label: "الوكيل",         value: selected.driverName ?? "—" },
-                  { label: "المبلغ الكلي",   value: selected.payment?.amount ? fmt(selected.payment.amount) : "—" },
-                  { label: "عمولة المنصة (6.5%)", value: selected.payment?.commission ? fmt(selected.payment.commission) : "—" },
-                  { label: "صافي الوكيل",   value: selected.payment?.netAmount ? fmt(selected.payment.netAmount) : "—" },
-                  { label: "وسيلة الدفع",   value: selected.payment?.method ? PAYMENT_METHOD_LABELS[selected.payment.method] : "—" },
-                  { label: "رقم العملية",    value: selected.payment?.transactionId ?? "—" },
-                  { label: "تاريخ الدفع",    value: selected.payment?.paidAt ? fmtDate(selected.payment.paidAt) : "—" },
+                  { label: "رقم الوكيل",     value: selected.agentId ? selected.agentId.slice(-6) : "—" },
+                  { label: "المبلغ الكلي",   value: selected.amount ? fmt(selected.amount) : "—" },
+                  { label: "عمولة المنصة", value: selected.commission ? fmt(selected.commission) : "—" },
+                  { label: "صافي الوكيل",   value: selected.netAmount ? fmt(selected.netAmount) : "—" },
+                  { label: "وسيلة الدفع",   value: selected.method ? PAYMENT_METHOD_LABELS[selected.method as keyof typeof PAYMENT_METHOD_LABELS] || selected.method : "—" },
+                  { label: "رقم العملية",    value: selected.transactionId ?? "—" },
+                  { label: "تاريخ الدفع",    value: selected.paidAt ? fmtDate(selected.paidAt) : "—" },
                 ].map(row => (
                   <div key={row.label} className="flex justify-between items-center py-2 border-b border-border last:border-0">
                     <span className="text-xs text-muted-foreground">{row.label}</span>
@@ -209,18 +244,20 @@ export default function Payments() {
               </div>
 
               {/* Actions */}
-              {selected.payment?.status === "under_review" && (
+              {selected.status === "under_review" && (
                 <div className="flex gap-2 pt-2">
                   <button
-                    onClick={() => logActivity("payment_confirm", `تأكيد دفع ${selected.trackingCode}`, selected.trackingCode)}
-                    className="flex-1 bg-emerald-600 text-white rounded-xl py-2.5 text-sm font-bold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+                    disabled={updatePayment.isPending}
+                    onClick={() => handleUpdatePayment(selected.id, "paid", selected.trackingCode)}
+                    className="flex-1 bg-emerald-600 text-white rounded-xl py-2.5 text-sm font-bold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <CheckCircle size={14} />
                     قبول الدفع
                   </button>
                   <button
-                    onClick={() => logActivity("payment_reject", `رفض دفع ${selected.trackingCode}`, selected.trackingCode)}
-                    className="flex-1 bg-red-600 text-white rounded-xl py-2.5 text-sm font-bold hover:bg-red-700 transition-colors flex items-center justify-center gap-2"
+                    disabled={updatePayment.isPending}
+                    onClick={() => handleUpdatePayment(selected.id, "rejected", selected.trackingCode)}
+                    className="flex-1 bg-red-600 text-white rounded-xl py-2.5 text-sm font-bold hover:bg-red-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                   >
                     <XCircle size={14} />
                     رفض الدفع
@@ -231,7 +268,7 @@ export default function Payments() {
           ) : (
             <div className="bg-card border border-border rounded-2xl p-8 text-center text-muted-foreground">
               <DollarSign size={32} className="mx-auto mb-3 opacity-30" />
-              <p className="text-sm">اختر طلباً لعرض تفاصيل الدفع</p>
+              <p className="text-sm">اختر مدفوعات لعرض التفاصيل</p>
             </div>
           )}
         </div>

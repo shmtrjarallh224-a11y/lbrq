@@ -1,0 +1,1495 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: واصِل — API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: stats
+    description: Dashboard statistics
+  - name: customers
+    description: Customer management
+  - name: agents
+    description: Agent/driver management
+  - name: orders
+    description: Order management
+  - name: payments
+    description: Payment management
+  - name: wallets
+    description: Wallet and finance management
+  - name: notifications
+    description: Notification management
+  - name: messages
+    description: Chat messages
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Dashboard KPIs
+      responses:
+        "200":
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
+  /customers:
+    get:
+      operationId: getCustomers
+      tags: [customers]
+      summary: List all customers
+      responses:
+        "200":
+          description: Customers list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer"
+    post:
+      operationId: createCustomer
+      tags: [customers]
+      summary: Create customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomer"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+
+  /customers/{id}:
+    get:
+      operationId: getCustomer
+      tags: [customers]
+      summary: Get customer by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Customer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateCustomer
+      tags: [customers]
+      summary: Update customer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomer"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "404":
+          description: Not found
+
+  /agents:
+    get:
+      operationId: getAgents
+      tags: [agents]
+      summary: List all agents
+      responses:
+        "200":
+          description: Agents list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Agent"
+    post:
+      operationId: createAgent
+      tags: [agents]
+      summary: Create agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAgent"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+
+  /agents/{id}:
+    get:
+      operationId: getAgent
+      tags: [agents]
+      summary: Get agent by id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateAgent
+      tags: [agents]
+      summary: Update agent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAgent"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        "404":
+          description: Not found
+
+  /orders:
+    get:
+      operationId: getOrders
+      tags: [orders]
+      summary: List all orders
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Create order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrder"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order with full details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateOrder
+      tags: [orders]
+      summary: Update order (status / assign agent / price)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrder"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Not found
+
+  /track/{code}:
+    get:
+      operationId: trackOrder
+      tags: [orders]
+      summary: Track order by tracking code
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order with timeline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrackResult"
+        "404":
+          description: Not found
+
+  /payments:
+    get:
+      operationId: getPayments
+      tags: [payments]
+      summary: List all payments
+      responses:
+        "200":
+          description: Payments list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payment"
+    post:
+      operationId: createPayment
+      tags: [payments]
+      summary: Create payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePayment"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
+  /payments/{id}:
+    patch:
+      operationId: updatePayment
+      tags: [payments]
+      summary: Update payment status (confirm / reject / review)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePayment"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "404":
+          description: Not found
+
+  /wallets:
+    get:
+      operationId: getWallets
+      tags: [wallets]
+      summary: List all wallets
+      responses:
+        "200":
+          description: Wallets list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Wallet"
+
+  /wallets/{id}/transactions:
+    get:
+      operationId: getWalletTransactions
+      tags: [wallets]
+      summary: Get transactions for a wallet
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transactions list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalletTransaction"
+
+  /wallet-transactions:
+    get:
+      operationId: getAllWalletTransactions
+      tags: [wallets]
+      summary: List all wallet transactions
+      responses:
+        "200":
+          description: All transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalletTransaction"
+
+  /commissions:
+    get:
+      operationId: getCommissions
+      tags: [wallets]
+      summary: List all commissions
+      responses:
+        "200":
+          description: Commissions list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Commission"
+
+  /notifications:
+    get:
+      operationId: getNotifications
+      tags: [notifications]
+      summary: List all notifications
+      responses:
+        "200":
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+    post:
+      operationId: createNotification
+      tags: [notifications]
+      summary: Create notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateNotification"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+
+  /admin/login:
+    post:
+      operationId: adminLogin
+      tags: [auth]
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginRequest"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "401":
+          description: Invalid credentials
+        "403":
+          description: Account suspended
+
+  /admin/me:
+    get:
+      operationId: adminMe
+      tags: [auth]
+      summary: Get current session user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "401":
+          description: Not authenticated
+
+  /admin/logout:
+    post:
+      operationId: adminLogout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+
+  /admin/users:
+    get:
+      operationId: getAdminUsers
+      tags: [auth]
+      summary: List all admin users
+      responses:
+        "200":
+          description: Admin users list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUser"
+    post:
+      operationId: createAdminUser
+      tags: [auth]
+      summary: Create admin user (super_admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminUser"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "409":
+          description: Username/email already exists
+
+  /admin/users/{id}:
+    patch:
+      operationId: updateAdminUser
+      tags: [auth]
+      summary: Update admin user
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminUser"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUser"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteAdminUser
+      tags: [auth]
+      summary: Delete admin user (super_admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required: [ok]
+        "404":
+          description: Not found
+
+  /activity-logs:
+    get:
+      operationId: getActivityLogs
+      tags: [auth]
+      summary: Get activity logs
+      responses:
+        "200":
+          description: Activity logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityLog"
+
+  /notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "404":
+          description: Not found
+
+  /orders/{orderId}/messages:
+    get:
+      operationId: getOrderMessages
+      tags: [messages]
+      summary: Get chat messages for an order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMessage"
+    post:
+      operationId: createOrderMessage
+      tags: [messages]
+      summary: Send a chat message
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChatMessage"
+      responses:
+        "201":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatMessage"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+
+    Stats:
+      type: object
+      properties:
+        totalOrders:
+          type: integer
+        activeOrders:
+          type: integer
+        deliveredOrders:
+          type: integer
+        cancelledOrders:
+          type: integer
+        totalCustomers:
+          type: integer
+        totalAgents:
+          type: integer
+        verifiedAgents:
+          type: integer
+        pendingAgents:
+          type: integer
+        totalRevenue:
+          type: integer
+        totalCommission:
+          type: integer
+        pendingPayments:
+          type: integer
+        underReviewPayments:
+          type: integer
+      required:
+        - totalOrders
+        - activeOrders
+        - deliveredOrders
+        - cancelledOrders
+        - totalCustomers
+        - totalAgents
+        - verifiedAgents
+        - pendingAgents
+        - totalRevenue
+        - totalCommission
+        - pendingPayments
+        - underReviewPayments
+
+    Customer:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          nullable: true
+        governorate:
+          type: string
+        ordersCount:
+          type: integer
+        totalSpent:
+          type: integer
+        status:
+          type: string
+          enum: [active, suspended]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, name, phone, governorate, ordersCount, totalSpent, status, createdAt, updatedAt]
+
+    CreateCustomer:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          nullable: true
+        passwordHash:
+          type: string
+        governorate:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended]
+      required: [name, phone, passwordHash, governorate]
+
+    UpdateCustomer:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          nullable: true
+        governorate:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended]
+
+    Agent:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          nullable: true
+        governorate:
+          type: string
+        vehicleType:
+          type: string
+          enum: [trailer, large_truck, medium_truck, pickup]
+        vehicleBodyType:
+          type: string
+          enum: [open, closed]
+          nullable: true
+        licensePlate:
+          type: string
+          nullable: true
+        rating:
+          type: number
+        tripsCount:
+          type: integer
+        totalEarned:
+          type: integer
+        verified:
+          type: boolean
+        status:
+          type: string
+          enum: [active, suspended, pending]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, name, phone, governorate, vehicleType, rating, tripsCount, totalEarned, verified, status, createdAt, updatedAt]
+
+    CreateAgent:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          nullable: true
+        passwordHash:
+          type: string
+        governorate:
+          type: string
+        vehicleType:
+          type: string
+          enum: [trailer, large_truck, medium_truck, pickup]
+        vehicleBodyType:
+          type: string
+          enum: [open, closed]
+          nullable: true
+        licensePlate:
+          type: string
+          nullable: true
+        verified:
+          type: boolean
+        status:
+          type: string
+          enum: [active, suspended, pending]
+      required: [name, phone, passwordHash, governorate, vehicleType]
+
+    UpdateAgent:
+      type: object
+      properties:
+        name:
+          type: string
+        governorate:
+          type: string
+        vehicleType:
+          type: string
+          enum: [trailer, large_truck, medium_truck, pickup]
+        verified:
+          type: boolean
+        status:
+          type: string
+          enum: [active, suspended, pending]
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+        trackingCode:
+          type: string
+        type:
+          type: string
+          enum: [transport, parcel]
+        fromGovernorate:
+          type: string
+        toGovernorate:
+          type: string
+        status:
+          type: string
+          enum: [pending_driver, driver_accepted, price_pending, payment_pending, confirmed, packed, in_transit, approaching, arriving, loaded, on_the_way, destination_reached, delivered, cancelled]
+        customerId:
+          type: string
+        agentId:
+          type: string
+          nullable: true
+        vehicleType:
+          type: string
+          enum: [trailer, large_truck, medium_truck, pickup]
+          nullable: true
+        cargoDescription:
+          type: string
+          nullable: true
+        weight:
+          type: number
+          nullable: true
+        distanceKm:
+          type: number
+          nullable: true
+        price:
+          type: integer
+          nullable: true
+        commission:
+          type: integer
+          nullable: true
+        netAmount:
+          type: integer
+          nullable: true
+        recipientName:
+          type: string
+          nullable: true
+        recipientPhone:
+          type: string
+          nullable: true
+        isVerifiedDriver:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, trackingCode, type, fromGovernorate, toGovernorate, status, customerId, isVerifiedDriver, createdAt, updatedAt]
+
+    CreateOrder:
+      type: object
+      properties:
+        trackingCode:
+          type: string
+        type:
+          type: string
+          enum: [transport, parcel]
+        fromGovernorate:
+          type: string
+        toGovernorate:
+          type: string
+        customerId:
+          type: string
+        vehicleType:
+          type: string
+          nullable: true
+        cargoDescription:
+          type: string
+          nullable: true
+        weight:
+          type: number
+          nullable: true
+        recipientName:
+          type: string
+          nullable: true
+        recipientPhone:
+          type: string
+          nullable: true
+      required: [trackingCode, type, fromGovernorate, toGovernorate, customerId]
+
+    UpdateOrder:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending_driver, driver_accepted, price_pending, payment_pending, confirmed, packed, in_transit, approaching, arriving, loaded, on_the_way, destination_reached, delivered, cancelled]
+        agentId:
+          type: string
+          nullable: true
+        price:
+          type: integer
+          nullable: true
+        commission:
+          type: integer
+          nullable: true
+        netAmount:
+          type: integer
+          nullable: true
+
+    OrderTimeline:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        status:
+          type: string
+        label:
+          type: string
+        completed:
+          type: boolean
+        current:
+          type: boolean
+        eventTime:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, orderId, status, label, completed, current, createdAt]
+
+    OrderDetail:
+      allOf:
+        - $ref: "#/components/schemas/Order"
+        - type: object
+          properties:
+            timeline:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrderTimeline"
+            bids:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrderBid"
+            locations:
+              type: array
+              items:
+                $ref: "#/components/schemas/Location"
+            payment:
+              $ref: "#/components/schemas/Payment"
+              nullable: true
+            chat:
+              type: array
+              items:
+                $ref: "#/components/schemas/ChatMessage"
+          required: [timeline, bids, locations, chat]
+
+    TrackResult:
+      allOf:
+        - $ref: "#/components/schemas/Order"
+        - type: object
+          properties:
+            timeline:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrderTimeline"
+          required: [timeline]
+
+    OrderBid:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        agentId:
+          type: string
+          nullable: true
+        driverName:
+          type: string
+        region:
+          type: string
+        vehicleType:
+          type: string
+          enum: [trailer, large_truck, medium_truck, pickup]
+        price:
+          type: integer
+        estimatedHours:
+          type: integer
+        rating:
+          type: number
+        tripsCount:
+          type: integer
+        verified:
+          type: boolean
+        accepted:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, orderId, driverName, region, vehicleType, price, estimatedHours, rating, tripsCount, verified, accepted, createdAt]
+
+    Location:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+          nullable: true
+        kind:
+          type: string
+          enum: [pickup, dropoff, current]
+        label:
+          type: string
+          nullable: true
+        governorate:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        lat:
+          type: number
+          nullable: true
+        lng:
+          type: number
+          nullable: true
+        recordedAt:
+          type: string
+          format: date-time
+      required: [id, kind, recordedAt]
+
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        status:
+          type: string
+          enum: [paid, pending, under_review, rejected]
+        method:
+          type: string
+          enum: [jawali, flooss, mobile_money, jeeb, one_cash, cash, bank_light]
+          nullable: true
+        transactionId:
+          type: string
+          nullable: true
+        amount:
+          type: integer
+          nullable: true
+        commission:
+          type: integer
+          nullable: true
+        netAmount:
+          type: integer
+          nullable: true
+        receiptUrl:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, orderId, status, createdAt, updatedAt]
+
+    CreatePayment:
+      type: object
+      properties:
+        orderId:
+          type: string
+        status:
+          type: string
+          enum: [paid, pending, under_review, rejected]
+        method:
+          type: string
+          enum: [jawali, flooss, mobile_money, jeeb, one_cash, cash, bank_light]
+          nullable: true
+        transactionId:
+          type: string
+          nullable: true
+        amount:
+          type: integer
+          nullable: true
+        commission:
+          type: integer
+          nullable: true
+        netAmount:
+          type: integer
+          nullable: true
+        receiptUrl:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+      required: [orderId]
+
+    UpdatePayment:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [paid, pending, under_review, rejected]
+        method:
+          type: string
+          enum: [jawali, flooss, mobile_money, jeeb, one_cash, cash, bank_light]
+          nullable: true
+        transactionId:
+          type: string
+          nullable: true
+        amount:
+          type: integer
+          nullable: true
+        commission:
+          type: integer
+          nullable: true
+        netAmount:
+          type: integer
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Wallet:
+      type: object
+      properties:
+        id:
+          type: string
+        ownerType:
+          type: string
+          enum: [platform, agent]
+        agentId:
+          type: string
+          nullable: true
+        balance:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, ownerType, balance, createdAt, updatedAt]
+
+    WalletTransaction:
+      type: object
+      properties:
+        id:
+          type: string
+        walletId:
+          type: string
+        orderId:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum: [commission, payout, credit, debit]
+        amount:
+          type: integer
+        netAmount:
+          type: integer
+          nullable: true
+        method:
+          type: string
+          enum: [jawali, flooss, mobile_money, jeeb, one_cash, cash, bank_light]
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, walletId, type, amount, createdAt]
+
+    Commission:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        rate:
+          type: number
+        amount:
+          type: integer
+        status:
+          type: string
+          enum: [pending, collected, reversed]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, orderId, rate, amount, status, createdAt]
+
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        recipientType:
+          type: string
+          enum: [customer, agent, admin]
+        recipientId:
+          type: string
+          nullable: true
+        orderId:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum: [order, payment, agent, system, alert]
+        title:
+          type: string
+        body:
+          type: string
+        read:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, recipientType, type, title, body, read, createdAt]
+
+    CreateNotification:
+      type: object
+      properties:
+        recipientType:
+          type: string
+          enum: [customer, agent, admin]
+        recipientId:
+          type: string
+          nullable: true
+        orderId:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum: [order, payment, agent, system, alert]
+        title:
+          type: string
+        body:
+          type: string
+      required: [recipientType, type, title, body]
+
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        orderId:
+          type: string
+        senderId:
+          type: string
+          nullable: true
+        senderName:
+          type: string
+        senderType:
+          type: string
+          enum: [customer, driver]
+        text:
+          type: string
+          nullable: true
+        imageUri:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, orderId, senderName, senderType, createdAt]
+
+    AdminLoginRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+        password:
+          type: string
+      required: [identifier, password]
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        username:
+          type: string
+        role:
+          type: string
+          enum: [super_admin, operations_manager, accountant, customer_service, system_monitor]
+        status:
+          type: string
+          enum: [active, suspended]
+        twoFactorEnabled:
+          type: boolean
+        lastLogin:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, email, username, role, status, twoFactorEnabled, createdAt]
+
+    CreateAdminUser:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        username:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [super_admin, operations_manager, accountant, customer_service, system_monitor]
+      required: [name, email, username, password, role]
+
+    UpdateAdminUser:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        status:
+          type: string
+          enum: [active, suspended]
+        role:
+          type: string
+          enum: [super_admin, operations_manager, accountant, customer_service, system_monitor]
+        password:
+          type: string
+
+    ActivityLog:
+      type: object
+      properties:
+        id:
+          type: string
+        adminUserId:
+          type: string
+          nullable: true
+        userName:
+          type: string
+        userRole:
+          type: string
+          enum: [super_admin, operations_manager, accountant, customer_service, system_monitor]
+        action:
+          type: string
+        details:
+          type: string
+        target:
+          type: string
+          nullable: true
+        ip:
+          type: string
+          nullable: true
+        device:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userName, userRole, action, details, createdAt]
+
+    CreateChatMessage:
+      type: object
+      properties:
+        senderId:
+          type: string
+          nullable: true
+        senderName:
+          type: string
+        senderType:
+          type: string
+          enum: [customer, driver]
+        text:
+          type: string
+          nullable: true
+        imageUri:
+          type: string
+          nullable: true
+      required: [senderName, senderType]

@@ -1,30 +1,53 @@
-import { useState } from "react";
-import { Wallet as WalletIcon, TrendingUp, ArrowDownLeft, Download, Filter } from "lucide-react";
-import { WALLET_BALANCE, WALLET_TRANSACTIONS, STATS, PAYMENT_METHOD_LABELS, COMMISSION_RATE } from "@/data/mockData";
+import { useState, useMemo } from "react";
+import { Wallet as WalletIcon, TrendingUp, ArrowDownLeft, Download, Loader2 } from "lucide-react";
+import { useGetWallets, useGetAllWalletTransactions, useGetStats } from "@workspace/api-client-react";
+import { PAYMENT_METHOD_LABELS, COMMISSION_RATE } from "@/data/mockData";
 import { cn } from "@/lib/utils";
 
-function fmt(n: number) {
+function fmt(n: number | null | undefined) {
+  if (n == null) return "—";
   return n.toLocaleString("ar-YE") + " ر.ي";
 }
 
-function fmtDate(iso: string) {
+function fmtDate(iso: string | null | undefined) {
+  if (!iso) return "—";
   return new Date(iso).toLocaleDateString("ar-YE", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
 export default function Wallet() {
+  const { data: wallets = [], isLoading: walletsLoading } = useGetWallets();
+  const { data: transactions = [], isLoading: txLoading } = useGetAllWalletTransactions();
+  const { data: stats } = useGetStats();
+
   const [page, setPage] = useState(1);
   const PER_PAGE = 12;
 
-  const sorted = [...WALLET_TRANSACTIONS].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const platformWallet = wallets.find(w => w.ownerType === "platform");
+  const balance = platformWallet?.balance || 0;
+
+  const sorted = useMemo(() => {
+    return [...transactions].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [transactions]);
+
   const paginated = sorted.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const totalPages = Math.ceil(sorted.length / PER_PAGE);
 
-  const methodTotals = WALLET_TRANSACTIONS.reduce((acc, t) => {
-    acc[t.method] = (acc[t.method] ?? 0) + t.amount;
+  const methodTotals = transactions.reduce((acc, t) => {
+    if (t.method) {
+      acc[t.method] = (acc[t.method] ?? 0) + t.amount;
+    }
     return acc;
   }, {} as Record<string, number>);
 
   const topMethod = Object.entries(methodTotals).sort((a, b) => b[1] - a[1])[0];
+
+  if (walletsLoading || txLoading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -47,10 +70,10 @@ export default function Wallet() {
         <div className="relative">
           <div className="flex items-center gap-2 mb-1">
             <WalletIcon size={18} className="text-[#E8A020]" />
-            <span className="text-sm text-white/60">رصيد المحفظة الإجمالي</span>
+            <span className="text-sm text-white/60">رصيد المحفظة الرئيسية</span>
           </div>
-          <p className="text-4xl font-black text-white">{fmt(WALLET_BALANCE)}</p>
-          <p className="text-sm text-white/50 mt-1">من {WALLET_TRANSACTIONS.length} معاملة</p>
+          <p className="text-4xl font-black text-white">{fmt(balance)}</p>
+          <p className="text-sm text-white/50 mt-1">من {transactions.length} معاملة</p>
 
           <div className="flex gap-6 mt-5 pt-5 border-t border-white/10">
             <div>
@@ -59,12 +82,12 @@ export default function Wallet() {
             </div>
             <div>
               <p className="text-xs text-white/50 mb-0.5">طلبات مدفوعة</p>
-              <p className="font-bold text-white text-lg">{STATS.deliveredOrders}</p>
+              <p className="font-bold text-white text-lg">{stats?.deliveredOrders || 0}</p>
             </div>
             <div>
               <p className="text-xs text-white/50 mb-0.5">أعلى وسيلة دفع</p>
               <p className="font-bold text-white text-lg">
-                {topMethod ? (PAYMENT_METHOD_LABELS as any)[topMethod[0]] : "—"}
+                {topMethod ? (PAYMENT_METHOD_LABELS as any)[topMethod[0]] || topMethod[0] : "—"}
               </p>
             </div>
           </div>
@@ -74,10 +97,10 @@ export default function Wallet() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
-          { label: "عمولة هذا الشهر",    value: WALLET_TRANSACTIONS.filter(t => new Date(t.date).getMonth() === new Date().getMonth()).reduce((s,t)=>s+t.amount,0), color: "text-emerald-600" },
-          { label: "متوسط العمولة / طلب", value: Math.round(WALLET_BALANCE / (WALLET_TRANSACTIONS.length || 1)), color: "text-blue-600" },
-          { label: "إجمالي صافي الوكلاء", value: WALLET_TRANSACTIONS.reduce((s,t)=>s+t.netAmount,0), color: "text-purple-600" },
-          { label: "إجمالي مبيعات المنصة", value: WALLET_TRANSACTIONS.reduce((s,t)=>s+t.netAmount+t.amount,0), color: "text-orange-600" },
+          { label: "عمولة هذا الشهر",    value: transactions.filter(t => new Date(t.createdAt).getMonth() === new Date().getMonth()).reduce((s,t)=>s+t.amount,0), color: "text-emerald-600" },
+          { label: "متوسط العمولة / طلب", value: Math.round(balance / (transactions.length || 1)), color: "text-blue-600" },
+          { label: "إجمالي صافي الوكلاء", value: transactions.reduce((s,t)=>s+(t.netAmount || 0),0), color: "text-purple-600" },
+          { label: "إجمالي مبيعات المنصة", value: transactions.reduce((s,t)=>s+(t.netAmount || 0)+t.amount,0), color: "text-orange-600" },
         ].map(s => (
           <div key={s.label} className="bg-card border border-border rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
@@ -93,7 +116,7 @@ export default function Wallet() {
       <div className="bg-card border border-border rounded-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <h3 className="font-bold">سجل المعاملات</h3>
-          <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">{WALLET_TRANSACTIONS.length} معاملة</span>
+          <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-full">{transactions.length} معاملة</span>
         </div>
         <div className="divide-y divide-border">
           {paginated.map(t => (
@@ -102,17 +125,20 @@ export default function Wallet() {
                 <ArrowDownLeft size={16} className="text-emerald-600" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold truncate">{t.description}</p>
+                <p className="text-sm font-semibold truncate">{t.description || (t.type === "commission" ? "عمولة" : t.type)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {(PAYMENT_METHOD_LABELS as any)[t.method]} • {t.agentName}
+                  {t.method ? (PAYMENT_METHOD_LABELS as any)[t.method] || t.method : "—"} {t.orderId ? ` • طلب ${t.orderId.slice(-4)}` : ""}
                 </p>
               </div>
               <div className="text-left shrink-0">
                 <p className="text-sm font-bold text-emerald-600">+{fmt(t.amount)}</p>
-                <p className="text-xs text-muted-foreground">{fmtDate(t.date)}</p>
+                <p className="text-xs text-muted-foreground">{fmtDate(t.createdAt)}</p>
               </div>
             </div>
           ))}
+          {paginated.length === 0 && (
+            <div className="py-12 text-center text-muted-foreground">لا توجد معاملات بعد</div>
+          )}
         </div>
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 py-3 border-t border-border">

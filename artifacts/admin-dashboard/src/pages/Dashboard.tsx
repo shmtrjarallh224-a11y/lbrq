@@ -1,11 +1,12 @@
+import { useMemo } from "react";
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend
 } from "recharts";
-import { TrendingUp, TrendingDown, Package, Users, Truck, DollarSign, Clock, CheckCircle } from "lucide-react";
+import { TrendingUp, TrendingDown, Package, Users, Truck, DollarSign, Clock, CheckCircle, Loader2 } from "lucide-react";
+import { useGetStats, useGetOrders, useGetPayments } from "@workspace/api-client-react";
 import {
-  STATS, MONTHLY_ORDERS, GOVERNORATE_REVENUE,
-  ORDER_TYPE_DATA, RECENT_ACTIVITY, ORDERS, STATUS_LABELS, STATUS_COLORS
+  STATUS_LABELS, STATUS_COLORS, GOVERNORATES
 } from "@/data/mockData";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,100 @@ function StatCard({
 }
 
 export default function Dashboard() {
-  const recentOrders = ORDERS.slice(0, 6);
+  const { data: stats, isLoading: statsLoading, error: statsError } = useGetStats();
+  const { data: orders = [], isLoading: ordersLoading } = useGetOrders();
+  const { data: payments = [] } = useGetPayments();
+
+  const recentOrders = useMemo(() => {
+    return [...orders].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 6);
+  }, [orders]);
+
+  const { monthlyData, governorateRevenue, orderTypeData, recentActivity } = useMemo(() => {
+    // 1. Monthly Data (last 6 months)
+    const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    const now = new Date();
+    const last6Months = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      return { month: months[d.getMonth()], monthNum: d.getMonth(), year: d.getFullYear(), orders: 0, revenue: 0 };
+    }).reverse();
+
+    orders.forEach(o => {
+      const d = new Date(o.createdAt);
+      const mData = last6Months.find(m => m.monthNum === d.getMonth() && m.year === d.getFullYear());
+      if (mData) {
+        mData.orders++;
+      }
+    });
+
+    payments.forEach(p => {
+      if (p.status === "paid" && p.paidAt) {
+        const d = new Date(p.paidAt);
+        const mData = last6Months.find(m => m.monthNum === d.getMonth() && m.year === d.getFullYear());
+        if (mData && p.amount) {
+          mData.revenue += p.amount;
+        }
+      }
+    });
+
+    // 2. Governorate Revenue
+    const govRevMap: Record<string, number> = {};
+    payments.forEach(p => {
+      if (p.status === "paid" && p.amount) {
+        const order = orders.find(o => o.id === p.orderId);
+        if (order && order.toGovernorate) {
+          govRevMap[order.toGovernorate] = (govRevMap[order.toGovernorate] || 0) + p.amount;
+        }
+      }
+    });
+    const govRev = Object.entries(govRevMap).map(([name, revenue]) => ({ name, revenue })).sort((a, b) => b.revenue - a.revenue).slice(0, 6);
+
+    // 3. Order Type Data
+    const parcels = orders.filter(o => o.type === "parcel").length;
+    const transports = orders.filter(o => o.type === "transport").length;
+    const orderTypes = [
+      { name: "طرود", value: parcels },
+      { name: "نقليات كاملة", value: transports }
+    ];
+
+    // 4. Recent Activity
+    const activity = [...orders].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 8).map(o => {
+      const isNew = o.status === "pending_driver";
+      return {
+        id: o.id,
+        text: isNew ? `طلب جديد من ${o.fromGovernorate} إلى ${o.toGovernorate}` : `تحديث طلب ${o.trackingCode} - ${STATUS_LABELS[o.status] || o.status}`,
+        time: new Date(o.createdAt).toLocaleDateString("ar-YE", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }),
+        icon: isNew ? "📦" : "🔄"
+      };
+    });
+
+    return {
+      monthlyData: last6Months,
+      governorateRevenue: govRev.length ? govRev : [{ name: "لا يوجد", revenue: 0 }],
+      orderTypeData: orderTypes,
+      recentActivity: activity
+    };
+  }, [orders, payments]);
+
+  if (statsLoading || ordersLoading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" />
+      </div>
+    );
+  }
+
+  if (statsError) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center text-red-500">
+        خطأ في تحميل بيانات لوحة التحكم
+      </div>
+    );
+  }
+
+  const S = stats || {
+    totalRevenue: 0, totalOrders: 0, deliveredOrders: 0, activeOrders: 0,
+    totalCustomers: 0, totalAgents: 0, verifiedAgents: 0, pendingAgents: 0, cancelledOrders: 0
+  };
 
   return (
     <div className="space-y-6">
@@ -57,28 +151,28 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="إجمالي الإيرادات"
-          value={`${(STATS.totalRevenue / 1000).toFixed(0)}k ر.ي`}
+          value={`${(S.totalRevenue / 1000).toFixed(0)}k ر.ي`}
           icon={DollarSign}
           sub="+18% هذا الشهر"
           color="gold"
         />
         <StatCard
           label="إجمالي الطلبات"
-          value={STATS.totalOrders}
+          value={S.totalOrders}
           icon={Package}
           sub="+12 هذا الأسبوع"
           color="navy"
         />
         <StatCard
           label="الطلبات المكتملة"
-          value={STATS.deliveredOrders}
+          value={S.deliveredOrders}
           icon={CheckCircle}
-          sub={`${Math.round(STATS.deliveredOrders / STATS.totalOrders * 100)}% معدل إتمام`}
+          sub={`${S.totalOrders > 0 ? Math.round(S.deliveredOrders / S.totalOrders * 100) : 0}% معدل إتمام`}
           color="green"
         />
         <StatCard
           label="طلبات نشطة"
-          value={STATS.activeOrders}
+          value={S.activeOrders}
           icon={Clock}
           sub="تحتاج متابعة"
           positive={false}
@@ -87,10 +181,10 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="العملاء المسجلين" value={STATS.totalCustomers} icon={Users} sub="+3 هذا الأسبوع" color="navy" />
-        <StatCard label="الوكلاء النشطون" value={STATS.totalAgents} icon={Truck} sub={`${STATS.verifiedAgents} موثق`} color="gold" />
-        <StatCard label="بانتظار التوثيق" value={STATS.pendingAgents} icon={Truck} sub="وكلاء جدد" positive={false} color="red" />
-        <StatCard label="الملغى" value={STATS.cancelledOrders} icon={Package} sub="تحليل الأسباب" positive={false} color="red" />
+        <StatCard label="العملاء المسجلين" value={S.totalCustomers} icon={Users} sub="+3 هذا الأسبوع" color="navy" />
+        <StatCard label="الوكلاء النشطون" value={S.totalAgents} icon={Truck} sub={`${S.verifiedAgents} موثق`} color="gold" />
+        <StatCard label="بانتظار التوثيق" value={S.pendingAgents} icon={Truck} sub="وكلاء جدد" positive={false} color="red" />
+        <StatCard label="الملغى" value={S.cancelledOrders} icon={Package} sub="تحليل الأسباب" positive={false} color="red" />
       </div>
 
       {/* Charts Row */}
@@ -102,7 +196,7 @@ export default function Dashboard() {
             <span className="text-xs bg-[#1A2744]/10 text-[#1A2744] px-2 py-1 rounded-full font-medium">آخر 6 أشهر</span>
           </div>
           <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={MONTHLY_ORDERS} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+            <BarChart data={monthlyData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
               <XAxis dataKey="month" tick={{ fontSize: 11, fontFamily: "Cairo" }} />
               <YAxis tick={{ fontSize: 11 }} />
@@ -129,7 +223,7 @@ export default function Dashboard() {
           <ResponsiveContainer width="100%" height={180}>
             <PieChart>
               <Pie
-                data={ORDER_TYPE_DATA}
+                data={orderTypeData}
                 cx="50%"
                 cy="50%"
                 innerRadius={55}
@@ -138,18 +232,18 @@ export default function Dashboard() {
                 label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                 labelLine={false}
               >
-                {ORDER_TYPE_DATA.map((_, i) => (
-                  <Cell key={i} fill={PIE_COLORS[i]} />
+                {orderTypeData.map((_, i) => (
+                  <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
                 ))}
               </Pie>
               <Tooltip contentStyle={{ fontFamily: "Cairo", fontSize: 12 }} />
             </PieChart>
           </ResponsiveContainer>
           <div className="space-y-2 mt-2">
-            {ORDER_TYPE_DATA.map((item, i) => (
+            {orderTypeData.map((item, i) => (
               <div key={i} className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: PIE_COLORS[i] }} />
+                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
                   {item.name}
                 </span>
                 <span className="font-bold text-sm">{item.value}</span>
@@ -163,7 +257,7 @@ export default function Dashboard() {
       <div className="bg-card border border-border rounded-2xl p-5">
         <h2 className="font-bold text-base mb-4">الإيرادات حسب المحافظة</h2>
         <ResponsiveContainer width="100%" height={180}>
-          <BarChart data={GOVERNORATE_REVENUE} layout="vertical" margin={{ top: 0, right: 30, left: 80, bottom: 0 }}>
+          <BarChart data={governorateRevenue} layout="vertical" margin={{ top: 0, right: 30, left: 80, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" horizontal={false} />
             <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
             <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fontFamily: "Cairo" }} />
@@ -189,13 +283,16 @@ export default function Dashboard() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold truncate">{order.trackingCode}</p>
-                  <p className="text-xs text-muted-foreground">{order.from} → {order.to}</p>
+                  <p className="text-xs text-muted-foreground">{order.fromGovernorate} → {order.toGovernorate}</p>
                 </div>
-                <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", STATUS_COLORS[order.status])}>
-                  {STATUS_LABELS[order.status]}
+                <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", STATUS_COLORS[order.status as keyof typeof STATUS_COLORS] || "bg-gray-100 text-gray-800")}>
+                  {STATUS_LABELS[order.status as keyof typeof STATUS_LABELS] || order.status}
                 </span>
               </div>
             ))}
+            {recentOrders.length === 0 && (
+              <div className="text-center text-sm text-muted-foreground py-4">لا توجد طلبات حديثة</div>
+            )}
           </div>
         </div>
 
@@ -209,7 +306,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="space-y-3">
-            {RECENT_ACTIVITY.map(activity => (
+            {recentActivity.map(activity => (
               <div key={activity.id} className="flex items-start gap-3">
                 <span className="text-lg">{activity.icon}</span>
                 <div className="flex-1 min-w-0">
@@ -218,6 +315,9 @@ export default function Dashboard() {
                 </div>
               </div>
             ))}
+            {recentActivity.length === 0 && (
+              <div className="text-center text-sm text-muted-foreground py-4">لا توجد نشاطات</div>
+            )}
           </div>
         </div>
       </div>

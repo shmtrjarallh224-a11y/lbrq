@@ -1,12 +1,13 @@
 import { useState, useMemo } from "react";
 import {
   Search, Package, CheckCircle, XCircle, Clock, AlertCircle,
-  Eye, X, MapPin, User, Truck, DollarSign, Calendar,
+  Eye, X, MapPin, User, Truck, DollarSign, Calendar, Loader2
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetOrders, useGetOrder, useGetPayments, useGetCustomers, useGetAgents, useUpdateOrder, useUpdatePayment } from "@workspace/api-client-react";
 import {
-  ORDERS, STATUS_LABELS, STATUS_COLORS, OrderStatus, OrderType,
+  STATUS_LABELS, STATUS_COLORS, OrderStatus, OrderType,
   PAYMENT_STATUS_LABELS, PAYMENT_STATUS_COLORS, PAYMENT_METHOD_LABELS,
-  Order,
 } from "@/data/mockData";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -17,32 +18,52 @@ const ALL_STATUSES: OrderStatus[] = [
   "on_the_way","destination_reached","delivered","cancelled",
 ];
 
-const PAYMENT_ICONS = {
+const PAYMENT_ICONS: Record<string, React.ReactNode> = {
   paid:         <CheckCircle size={12} className="text-emerald-500" />,
   pending:      <Clock       size={12} className="text-yellow-500"  />,
   under_review: <AlertCircle size={12} className="text-orange-500"  />,
   rejected:     <XCircle     size={12} className="text-red-500"     />,
 };
 
-function fmt(n: number) { return n.toLocaleString("ar-YE") + " ر.ي"; }
+function fmt(n: number | null | undefined) { if (n == null) return "—"; return n.toLocaleString("ar-YE") + " ر.ي"; }
 
 function fmtDate(s: string) {
+  if (!s) return "—";
   return new Date(s).toLocaleDateString("ar-YE", { year:"numeric", month:"short", day:"numeric" });
 }
 
 // ─── Order Detail Panel ───────────────────────────────────────────────────────
 
-function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) {
+function OrderDetail({ orderId, onClose }: { orderId: string; onClose: () => void }) {
   const { logActivity } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: orderDetail, isLoading, error } = useGetOrder(orderId, { query: { enabled: !!orderId, queryKey: ["/api/orders", orderId] } });
+  
+  const updatePayment = useUpdatePayment();
+
+  const handlePaymentUpdate = (paymentId: string, status: "paid" | "rejected") => {
+    updatePayment.mutate({ id: paymentId, data: { status } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/orders", orderId] });
+        queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/payments"] });
+      }
+    });
+  };
+
+  if (isLoading) return <div className="bg-card border border-border rounded-2xl p-8 flex justify-center sticky top-4"><Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" /></div>;
+  if (error || !orderDetail) return <div className="bg-card border border-border rounded-2xl p-8 text-center text-red-500 sticky top-4">تعذر تحميل تفاصيل الطلب</div>;
+
+  const order = orderDetail;
 
   return (
-    <div className="bg-card border border-border rounded-2xl p-5 space-y-5 sticky top-4">
+    <div className="bg-card border border-border rounded-2xl p-5 space-y-5 sticky top-4 max-h-[85vh] overflow-y-auto">
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
           <p className="font-mono font-bold text-[#1A2744]">{order.trackingCode}</p>
-          <span className={cn("inline-flex items-center text-xs px-2.5 py-1 rounded-full font-medium mt-1.5", STATUS_COLORS[order.status])}>
-            {STATUS_LABELS[order.status]}
+          <span className={cn("inline-flex items-center text-xs px-2.5 py-1 rounded-full font-medium mt-1.5", STATUS_COLORS[order.status as keyof typeof STATUS_COLORS] || "bg-gray-100 text-gray-800")}>
+            {STATUS_LABELS[order.status as keyof typeof STATUS_LABELS] || order.status}
           </span>
         </div>
         <button onClick={onClose} className="p-1 rounded-lg hover:bg-muted text-muted-foreground transition-colors">
@@ -57,11 +78,11 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
           <span className="text-xs font-semibold text-muted-foreground">المسار</span>
         </div>
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <span>{order.from}</span>
+          <span>{order.fromGovernorate}</span>
           <span className="text-muted-foreground">←</span>
-          <span>{order.to}</span>
+          <span>{order.toGovernorate}</span>
         </div>
-        {order.distanceKm && (
+        {order.distanceKm != null && (
           <p className="text-xs text-muted-foreground mt-1">{order.distanceKm} كم • {order.type === "parcel" ? "طرد" : "نقلة كاملة"}</p>
         )}
       </div>
@@ -69,19 +90,19 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
       {/* Order info */}
       <div className="space-y-2.5">
         <SectionTitle icon={<User size={13}/>} title="العميل" />
-        <InfoRow label="الاسم"        value={order.customerName}  />
+        <InfoRow label="رقم العميل"        value={order.customerId.slice(-6)}  />
         {order.recipientName && <InfoRow label="المستلم"     value={order.recipientName}  />}
         {order.recipientPhone && <InfoRow label="جوال المستلم" value={order.recipientPhone} />}
         <InfoRow label="تاريخ الطلب" value={fmtDate(order.createdAt)} />
         {order.cargoDescription && <InfoRow label="المحتوى"  value={order.cargoDescription} />}
-        {order.weight && <InfoRow label="الوزن" value={order.weight + " كغ"} />}
+        {order.weight != null && <InfoRow label="الوزن" value={order.weight + " كغ"} />}
       </div>
 
       {/* Agent info */}
-      {order.driverName && (
+      {order.agentId && (
         <div className="space-y-2.5">
           <SectionTitle icon={<Truck size={13}/>} title="الوكيل" />
-          <InfoRow label="اسم الوكيل" value={order.driverName} />
+          <InfoRow label="رقم الوكيل" value={order.agentId.slice(-6)} />
         </div>
       )}
 
@@ -93,16 +114,16 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
             {/* Payment status */}
             <div className="flex items-center justify-between">
               <span className="text-xs text-muted-foreground">حالة الدفع</span>
-              <span className={cn("inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-semibold border", PAYMENT_STATUS_COLORS[order.payment.status])}>
+              <span className={cn("inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-semibold border", PAYMENT_STATUS_COLORS[order.payment.status as keyof typeof PAYMENT_STATUS_COLORS] || "border-gray-200")}>
                 {PAYMENT_ICONS[order.payment.status]}
-                {PAYMENT_STATUS_LABELS[order.payment.status]}
+                {PAYMENT_STATUS_LABELS[order.payment.status as keyof typeof PAYMENT_STATUS_LABELS] || order.payment.status}
               </span>
             </div>
-            {order.payment.method && <InfoRow label="وسيلة الدفع" value={PAYMENT_METHOD_LABELS[order.payment.method]} />}
+            {order.payment.method && <InfoRow label="وسيلة الدفع" value={PAYMENT_METHOD_LABELS[order.payment.method as keyof typeof PAYMENT_METHOD_LABELS] || order.payment.method} />}
             {order.payment.transactionId && <InfoRow label="رقم العملية" value={order.payment.transactionId} mono />}
             {order.payment.amount != null && <InfoRow label="المبلغ الكلي" value={fmt(order.payment.amount)} bold />}
             {order.payment.commission != null && (
-              <InfoRow label="عمولة البرق (6.5%)" value={fmt(order.payment.commission)} color="text-amber-700" />
+              <InfoRow label="عمولة البرق" value={fmt(order.payment.commission)} color="text-amber-700" />
             )}
             {order.payment.netAmount != null && (
               <InfoRow label="صافي الوكيل" value={fmt(order.payment.netAmount)} color="text-emerald-700" bold />
@@ -113,14 +134,22 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
             {order.payment.status === "under_review" && (
               <div className="flex gap-2 pt-2">
                 <button
-                  onClick={() => logActivity("payment_confirm", `قبول دفع ${order.trackingCode}`, order.trackingCode)}
-                  className="flex-1 bg-emerald-600 text-white rounded-xl py-2 text-xs font-bold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-1"
+                  disabled={updatePayment.isPending}
+                  onClick={() => {
+                    handlePaymentUpdate(order.payment!.id, "paid");
+                    logActivity("payment_confirm", `قبول دفع ${order.trackingCode}`, order.trackingCode);
+                  }}
+                  className="flex-1 bg-emerald-600 text-white rounded-xl py-2 text-xs font-bold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
                 >
                   <CheckCircle size={12}/>قبول الدفع
                 </button>
                 <button
-                  onClick={() => logActivity("payment_reject", `رفض دفع ${order.trackingCode}`, order.trackingCode)}
-                  className="flex-1 bg-red-600 text-white rounded-xl py-2 text-xs font-bold hover:bg-red-700 transition-colors flex items-center justify-center gap-1"
+                  disabled={updatePayment.isPending}
+                  onClick={() => {
+                    handlePaymentUpdate(order.payment!.id, "rejected");
+                    logActivity("payment_reject", `رفض دفع ${order.trackingCode}`, order.trackingCode);
+                  }}
+                  className="flex-1 bg-red-600 text-white rounded-xl py-2 text-xs font-bold hover:bg-red-700 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
                 >
                   <XCircle size={12}/>رفض الدفع
                 </button>
@@ -156,7 +185,7 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
             { status:"in_transit",        label:"بدأ الشحن"            },
             { status:"delivered",         label:"تم التسليم"           },
           ].map(step => {
-            const completed = isCompleted(order.status, step.status as OrderStatus);
+            const completed = isCompleted(order.status as OrderStatus, step.status as OrderStatus);
             const current   = order.status === step.status;
             return (
               <div key={step.status} className="flex items-center gap-2.5">
@@ -214,6 +243,10 @@ function InfoRow({ label, value, mono, bold, color }: { label: string; value: st
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function Orders() {
+  const { data: orders = [], isLoading } = useGetOrders();
+  const { data: payments = [] } = useGetPayments();
+  const { data: customers = [] } = useGetCustomers();
+
   const [search, setSearch]           = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [typeFilter, setTypeFilter]   = useState<OrderType | "all">("all");
@@ -222,26 +255,46 @@ export default function Orders() {
   const [selectedId, setSelectedId]   = useState<string | null>(null);
   const PER_PAGE = 12;
 
-  const filtered = useMemo(() => ORDERS.filter(o => {
+  // Enhance orders with customer names and payments
+  const enrichedOrders = useMemo(() => {
+    return orders.map(o => {
+      const payment = payments.find(p => p.orderId === o.id);
+      const customer = customers.find(c => c.id === o.customerId);
+      return {
+        ...o,
+        customerName: customer?.name || `عميل (${o.customerId.slice(-4)})`,
+        payment
+      };
+    });
+  }, [orders, payments, customers]);
+
+  const filtered = useMemo(() => enrichedOrders.filter(o => {
     const q = search.toLowerCase();
-    const matchSearch = !q || o.trackingCode.toLowerCase().includes(q) || o.customerName.includes(q) || o.from.includes(q) || o.to.includes(q);
+    const matchSearch = !q || o.trackingCode.toLowerCase().includes(q) || o.customerName.includes(q) || o.fromGovernorate.includes(q) || o.toGovernorate.includes(q);
     const matchStatus = statusFilter === "all" || o.status === statusFilter;
     const matchType   = typeFilter === "all" || o.type === typeFilter;
     const matchPay    = payFilter === "all" || o.payment?.status === payFilter || (payFilter === "no_payment" && !o.payment);
     return matchSearch && matchStatus && matchType && matchPay;
-  }), [search, statusFilter, typeFilter, payFilter]);
+  }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()), [enrichedOrders, search, statusFilter, typeFilter, payFilter]);
 
   const totalPages = Math.ceil(filtered.length / PER_PAGE);
   const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-  const selectedOrder = ORDERS.find(o => o.id === selectedId);
 
   // Stats
   const stats = [
-    { label:"إجمالي الطلبات",  value: ORDERS.length,                                              color:"text-[#1A2744]"   },
-    { label:"نشطة",            value: ORDERS.filter(o => !["delivered","cancelled"].includes(o.status)).length, color:"text-blue-600" },
-    { label:"مكتملة",          value: ORDERS.filter(o => o.status === "delivered").length,         color:"text-emerald-600" },
-    { label:"دفع قيد المراجعة",value: ORDERS.filter(o => o.payment?.status === "under_review").length, color:"text-orange-600" },
+    { label:"إجمالي الطلبات",  value: orders.length,                                              color:"text-[#1A2744]"   },
+    { label:"نشطة",            value: orders.filter(o => !["delivered","cancelled"].includes(o.status)).length, color:"text-blue-600" },
+    { label:"مكتملة",          value: orders.filter(o => o.status === "delivered").length,         color:"text-emerald-600" },
+    { label:"دفع قيد المراجعة",value: payments.filter(p => p.status === "under_review").length, color:"text-orange-600" },
   ];
+
+  if (isLoading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -261,8 +314,8 @@ export default function Orders() {
         ))}
       </div>
 
-      <div className={cn("grid gap-5", selectedOrder ? "xl:grid-cols-3" : "grid-cols-1")}>
-        <div className={cn("space-y-3", selectedOrder ? "xl:col-span-2" : "col-span-1")}>
+      <div className={cn("grid gap-5", selectedId ? "xl:grid-cols-3" : "grid-cols-1")}>
+        <div className={cn("space-y-3", selectedId ? "xl:col-span-2" : "col-span-1")}>
           {/* Filters */}
           <div className="bg-card border border-border rounded-2xl p-4 flex flex-wrap gap-2.5">
             <div className="relative flex-1 min-w-40">
@@ -346,18 +399,18 @@ export default function Orders() {
                       </td>
                       <td className="py-3 px-4 font-medium text-xs whitespace-nowrap">{order.customerName}</td>
                       <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
-                        {order.from} ← {order.to}
+                        {order.fromGovernorate} ← {order.toGovernorate}
                       </td>
                       <td className="py-3 px-4">
-                        <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", STATUS_COLORS[order.status])}>
-                          {STATUS_LABELS[order.status]}
+                        <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", STATUS_COLORS[order.status as keyof typeof STATUS_COLORS] || "bg-gray-100 text-gray-800")}>
+                          {STATUS_LABELS[order.status as keyof typeof STATUS_LABELS] || order.status}
                         </span>
                       </td>
                       <td className="py-3 px-4">
                         {order.payment ? (
-                          <span className={cn("inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium border", PAYMENT_STATUS_COLORS[order.payment.status])}>
+                          <span className={cn("inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium border", PAYMENT_STATUS_COLORS[order.payment.status as keyof typeof PAYMENT_STATUS_COLORS])}>
                             {PAYMENT_ICONS[order.payment.status]}
-                            {PAYMENT_STATUS_LABELS[order.payment.status]}
+                            {PAYMENT_STATUS_LABELS[order.payment.status as keyof typeof PAYMENT_STATUS_LABELS] || order.payment.status}
                           </span>
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
@@ -405,9 +458,9 @@ export default function Orders() {
         </div>
 
         {/* Side panel */}
-        {selectedOrder && (
+        {selectedId && (
           <div className="xl:col-span-1">
-            <OrderDetail order={selectedOrder} onClose={() => setSelectedId(null)} />
+            <OrderDetail orderId={selectedId} onClose={() => setSelectedId(null)} />
           </div>
         )}
       </div>

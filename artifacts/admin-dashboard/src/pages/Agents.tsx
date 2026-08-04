@@ -1,14 +1,18 @@
 import { useState, useMemo } from "react";
-import { Search, Shield, ShieldOff, ShieldCheck, Star, Truck } from "lucide-react";
-import { AGENTS, VEHICLE_LABELS } from "@/data/mockData";
+import { Search, Shield, ShieldOff, ShieldCheck, Star, Truck, Loader2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetAgents, useUpdateAgent } from "@workspace/api-client-react";
+import { VEHICLE_LABELS } from "@/data/mockData";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | "verified" | "pending" | "active" | "suspended";
 
 export default function Agents() {
+  const queryClient = useQueryClient();
+  const { data: agents = [], isLoading } = useGetAgents();
+  const updateAgent = useUpdateAgent();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const [agents, setAgents] = useState(AGENTS);
 
   const filtered = useMemo(() => {
     return agents.filter(a => {
@@ -23,14 +27,17 @@ export default function Agents() {
     });
   }, [search, filter, agents]);
 
-  const toggleVerify = (id: string) => {
-    setAgents(prev => prev.map(a => a.id === id ? { ...a, verified: !a.verified } : a));
+  const toggleVerify = (id: string, verified: boolean) => {
+    updateAgent.mutate({ id, data: { verified: !verified } }, {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/agents"] })
+    });
   };
 
-  const toggleSuspend = (id: string) => {
-    setAgents(prev => prev.map(a =>
-      a.id === id ? { ...a, status: a.status === "suspended" ? "active" : "suspended" } : a
-    ));
+  const toggleSuspend = (id: string, currentStatus: string) => {
+    const newStatus = currentStatus === "suspended" ? "active" : "suspended";
+    updateAgent.mutate({ id, data: { status: newStatus as any } }, {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/agents"] })
+    });
   };
 
   const filterBtns: { key: Filter; label: string; count: number; color: string }[] = [
@@ -40,6 +47,14 @@ export default function Agents() {
     { key: "active", label: "نشطون", count: agents.filter(a => a.status === "active").length, color: "bg-blue-100 text-blue-700" },
     { key: "suspended", label: "موقوفون", count: agents.filter(a => a.status === "suspended").length, color: "bg-red-100 text-red-700" },
   ];
+
+  if (isLoading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -132,7 +147,7 @@ export default function Agents() {
                   <td className="py-3 px-4 text-sm">{agent.governorate}</td>
                   <td className="py-3 px-4">
                     <span className="text-xs bg-[#1A2744]/10 text-[#1A2744] px-2 py-0.5 rounded-full font-medium">
-                      {VEHICLE_LABELS[agent.vehicleType]}
+                      {VEHICLE_LABELS[agent.vehicleType as keyof typeof VEHICLE_LABELS] || agent.vehicleType}
                     </span>
                   </td>
                   <td className="py-3 px-4">
@@ -162,9 +177,10 @@ export default function Agents() {
                   <td className="py-3 px-4">
                     <div className="flex gap-2">
                       <button
-                        onClick={() => toggleVerify(agent.id)}
+                        disabled={updateAgent.isPending}
+                        onClick={() => toggleVerify(agent.id, agent.verified)}
                         className={cn(
-                          "text-xs px-2.5 py-1.5 rounded-lg font-semibold transition-all",
+                          "text-xs px-2.5 py-1.5 rounded-lg font-semibold transition-all disabled:opacity-50",
                           agent.verified
                             ? "bg-red-50 text-red-600 hover:bg-red-100"
                             : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
@@ -173,9 +189,10 @@ export default function Agents() {
                         {agent.verified ? "إلغاء التوثيق" : "توثيق"}
                       </button>
                       <button
-                        onClick={() => toggleSuspend(agent.id)}
+                        disabled={updateAgent.isPending}
+                        onClick={() => toggleSuspend(agent.id, agent.status)}
                         className={cn(
-                          "text-xs px-2.5 py-1.5 rounded-lg font-semibold transition-all",
+                          "text-xs px-2.5 py-1.5 rounded-lg font-semibold transition-all disabled:opacity-50",
                           agent.status === "suspended"
                             ? "bg-blue-50 text-blue-600 hover:bg-blue-100"
                             : "bg-gray-100 text-gray-600 hover:bg-gray-200"

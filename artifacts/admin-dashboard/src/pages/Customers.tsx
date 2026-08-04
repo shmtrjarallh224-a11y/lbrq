@@ -1,11 +1,14 @@
 import { useState, useMemo } from "react";
-import { Search, Users, UserCheck, ShoppingBag } from "lucide-react";
-import { CUSTOMERS } from "@/data/mockData";
+import { Search, Users, UserCheck, ShoppingBag, Loader2 } from "lucide-react";
+import { useGetCustomers, useUpdateCustomer } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 
 export default function Customers() {
+  const queryClient = useQueryClient();
+  const { data: customers = [], isLoading } = useGetCustomers();
+  const updateCustomer = useUpdateCustomer();
   const [search, setSearch] = useState("");
-  const [customers, setCustomers] = useState(CUSTOMERS);
   const [filter, setFilter] = useState<"all" | "active" | "suspended">("all");
 
   const filtered = useMemo(() => {
@@ -16,11 +19,22 @@ export default function Customers() {
     });
   }, [search, filter, customers]);
 
-  const toggleStatus = (id: string) => {
-    setCustomers(prev => prev.map(c =>
-      c.id === id ? { ...c, status: c.status === "suspended" ? "active" : "suspended" } : c
-    ));
+  const toggleStatus = (id: string, currentStatus: string) => {
+    const newStatus = currentStatus === "suspended" ? "active" : "suspended";
+    updateCustomer.mutate({ id, data: { status: newStatus as any } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      }
+    });
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1A2744]" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -113,7 +127,9 @@ export default function Customers() {
                     </span>
                   </td>
                   <td className="py-3 px-4 font-bold text-sm">{c.totalSpent.toLocaleString()} ر.ي</td>
-                  <td className="py-3 px-4 text-sm text-muted-foreground">{c.joinedAt}</td>
+                  <td className="py-3 px-4 text-sm text-muted-foreground">
+                    {new Date(c.createdAt).toLocaleDateString("ar-YE", { year: "numeric", month: "short", day: "numeric" })}
+                  </td>
                   <td className="py-3 px-4">
                     <span className={cn(
                       "text-xs px-2.5 py-1 rounded-full font-semibold",
@@ -124,9 +140,10 @@ export default function Customers() {
                   </td>
                   <td className="py-3 px-4">
                     <button
-                      onClick={() => toggleStatus(c.id)}
+                      disabled={updateCustomer.isPending}
+                      onClick={() => toggleStatus(c.id, c.status)}
                       className={cn(
-                        "text-xs px-3 py-1.5 rounded-lg font-semibold transition-all",
+                        "text-xs px-3 py-1.5 rounded-lg font-semibold transition-all disabled:opacity-50",
                         c.status === "active"
                           ? "bg-red-50 text-red-600 hover:bg-red-100"
                           : "bg-emerald-50 text-emerald-600 hover:bg-emerald-100"
@@ -137,6 +154,11 @@ export default function Customers() {
                   </td>
                 </tr>
               ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-16 text-center text-muted-foreground">لا توجد نتائج</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
